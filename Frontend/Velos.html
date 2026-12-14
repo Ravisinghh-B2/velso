@@ -1,0 +1,1953 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>velos — local-first music player</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B0B0C'/%3E%3Crect x='11' y='11' width='10' height='10' rx='2.5' fill='%23E2A63B'/%3E%3C/svg%3E"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://esm.sh">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B0B0C; --surface:#131315; --surface2:#18181B;
+  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.15);
+  --tx:#ECEAE4; --tx2:#A29E95; --tx3:#6E6A62;
+  --accent:#E2A63B; --accent-soft:rgba(226,166,59,.14); --accent-tx:#151004;
+  --danger:#E5484D;
+  --font:'Space Grotesk',ui-sans-serif,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --ease:cubic-bezier(.25,.7,.2,1); --t1:160ms; --t2:240ms;
+  --bar-h:76px; --rail-w:210px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font:400 15px/1.45 var(--font);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow:hidden}
+::selection{background:var(--accent);color:var(--accent-tx)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:inherit}
+img{display:block}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#2a2a2e;border-radius:6px;border:3px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.dim{color:var(--tx3)}
+.hide-sm{display:initial}
+
+.shell{height:100dvh;display:flex;flex-direction:column;animation:boot .28s var(--ease)}
+@keyframes boot{from{opacity:0}}
+.shell.offline{padding-top:36px}
+
+.topbar{height:56px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.16em;font-size:14px}
+.brand-dot{width:9px;height:9px;border-radius:2.5px;background:var(--accent)}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+.body{flex:1;display:flex;min-height:0}
+.rail{width:var(--rail-w);flex:none;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.rail a{position:relative;display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;color:var(--tx2);font-weight:500;font-size:14px;transition:background var(--t1),color var(--t1)}
+.rail a:hover{background:var(--surface);color:var(--tx)}
+.rail a.active{background:var(--surface);color:var(--tx)}
+.rail a.active::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:16px;border-radius:2px;background:var(--accent)}
+.rail .spacer{flex:1}
+.rail-stat{padding:10px 12px;font:400 11px/1.7 var(--mono);color:var(--tx3)}
+
+.main{flex:1;overflow-y:auto;min-width:0}
+.page{max-width:1020px;margin:0 auto;padding:40px 44px 56px}
+.page-h h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.02em;font-weight:700;margin:8px 0 10px}
+.page-h .sub{color:var(--tx2);max-width:620px;line-height:1.6}
+.page-h .sub code{font:500 12px var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+
+.eyebrow{font:500 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--tx3)}
+.section-h{display:flex;align-items:center;gap:12px;margin:36px 0 14px}
+.section-h .n{font:400 11px var(--mono);color:var(--tx3)}
+
+.hero h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;font-weight:700;max-width:640px;margin-top:10px}
+.hero p{color:var(--tx2);max-width:600px;margin-top:14px;line-height:1.6}
+.addbar{display:flex;gap:10px;margin-top:26px;max-width:620px}
+.input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line2);border-radius:10px;padding:11px 14px;font-size:14px;color:var(--tx);transition:border-color var(--t1),box-shadow var(--t1)}
+.input::placeholder{color:var(--tx3)}
+.input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line2);border-radius:10px;padding:10px 16px;font-weight:500;font-size:13.5px;transition:background var(--t1),border-color var(--t1),transform var(--t1)}
+.btn:hover{background:var(--surface2);border-color:rgba(255,255,255,.24)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--accent-tx)}
+.btn.primary:hover{background:#EDB44E}
+.btn.sm{padding:7px 12px;font-size:12.5px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.field-err{color:var(--danger);font-size:12.5px;margin-top:8px;min-height:16px}
+
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 11px var(--mono);letter-spacing:.04em;color:var(--tx2);border:1px solid var(--line2);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.chip.accent{color:var(--accent);border-color:rgba(226,166,59,.4)}
+.chip.ok{color:#7EC98F;border-color:rgba(126,201,143,.35)}
+.chip.warn{color:var(--accent);border-color:rgba(226,166,59,.4)}
+.chip.sm{padding:3px 8px;font-size:10px}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 1.6s ease infinite}
+@keyframes pulse{50%{opacity:.35}}
+
+.preview-row{display:flex;align-items:center;gap:12px;margin-top:14px;max-width:620px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 10px;animation:rise var(--t2) var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+.preview-row img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+.preview-row .t1{font-weight:500;font-size:13.5px}
+.preview-row .t2{color:var(--tx2);font-size:12.5px}
+.preview-row .grow{flex:1;min-width:0}
+
+.row{display:flex;gap:18px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x proximity}
+.card{width:170px;flex:none;scroll-snap-align:start;position:relative}
+.card-art{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface2)}
+.card-art img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease}
+.card-art img.on{opacity:1}
+.card-play{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border-radius:50%;background:var(--accent);color:var(--accent-tx);display:grid;place-items:center;opacity:0;transform:translateY(4px);transition:opacity var(--t1),transform var(--t1) var(--ease)}
+.card:hover .card-play,.card:focus-within .card-play{opacity:1;transform:none}
+.card-menu{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:rgba(10,10,11,.72);color:var(--tx2);opacity:0;transition:opacity var(--t1)}
+.card:hover .card-menu,.card:focus-within .card-menu{opacity:1}
+.card-t{margin-top:10px;font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-a{color:var(--tx2);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.skel{background:var(--surface);border-radius:12px;animation:pulse 1.5s ease infinite}
+.skel-card{width:170px;flex:none;aspect-ratio:1}
+.skel-line{height:12px;border-radius:6px;margin-top:10px}
+
+.foot-note{display:flex;gap:10px;align-items:flex-start;color:var(--tx3);font-size:12.5px;max-width:620px;margin-top:40px;padding-top:18px;border-top:1px solid var(--line);line-height:1.6}
+.foot-note button{color:var(--tx2);text-decoration:underline;text-underline-offset:3px}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:22px 0 10px}
+.tab{padding:10px 14px;color:var(--tx2);font-weight:500;font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color var(--t1)}
+.tab:hover{color:var(--tx)}
+.tab.active{color:var(--tx);border-color:var(--accent)}
+.tab .n{font:400 11px var(--mono);color:var(--tx3);margin-left:6px}
+.stat-line{font:400 12px var(--mono);color:var(--tx3);margin-top:4px}
+
+.lrow{display:flex;align-items:center;gap:14px;padding:8px 10px;border-radius:12px;transition:background var(--t1)}
+.lrow:hover{background:var(--surface)}
+.lrow.dim{opacity:.55}
+.lart{position:relative;width:44px;height:44px;flex:none;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.lart img{width:100%;height:100%;object-fit:cover}
+.lart-play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,10,11,.55);color:var(--tx);opacity:0;transition:opacity var(--t1)}
+.lrow:hover .lart-play,.lart:focus-visible .lart-play{opacity:1}
+.lmeta{flex:1;min-width:0}
+.t1{font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{color:var(--tx2);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.ltime{width:52px;text-align:right;color:var(--tx2);font-size:12px;flex:none}
+.list-rows{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+
+.icon-btn{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--tx2);transition:color var(--t1),background var(--t1)}
+.icon-btn:hover{color:var(--tx);background:var(--surface2)}
+.icon-btn.sm{width:30px;height:30px;border-radius:8px}
+.icon-btn.on{color:var(--accent)}
+.icon-btn.liked{color:var(--accent)}
+.icon-btn.liked svg{fill:currentColor}
+.icon-btn:disabled{opacity:.35;cursor:not-allowed}
+.mini-btn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--tx3);transition:color var(--t1),background var(--t1)}
+.mini-btn:hover{color:var(--tx);background:var(--surface2)}
+.mini-btn:disabled{opacity:.3;cursor:default}
+
+.plrow{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:12px;transition:background var(--t1)}
+.plrow:hover{background:var(--surface)}
+.plbox{width:44px;height:44px;flex:none;border:1px solid var(--line2);border-radius:8px;display:grid;place-items:center;color:var(--tx3)}
+.backlink{display:inline-flex;align-items:center;gap:8px;color:var(--tx2);font-size:13px;margin-bottom:18px;transition:color var(--t1)}
+.backlink:hover{color:var(--tx)}
+.create-row{display:flex;gap:10px;max-width:440px;margin:18px 0 8px}
+
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 24px;color:var(--tx2)}
+.empty .ring{width:72px;height:72px;border:1px solid var(--line2);border-radius:50%;display:grid;place-items:center;color:var(--tx3);margin-bottom:18px}
+.empty h3{color:var(--tx);font-size:17px;margin-bottom:6px}
+.empty p{font-size:13.5px;max-width:380px;line-height:1.6;margin-bottom:18px}
+.err-view{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px}
+.err-view p{color:var(--tx2);margin:14px 0 18px;max-width:420px;line-height:1.6}
+
+.drop{border:1.5px dashed var(--line2);border-radius:18px;padding:52px 24px;text-align:center;transition:border-color var(--t1),background var(--t1)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .ring{width:64px;height:64px;margin:0 auto 16px;border:1px solid var(--line2);border-radius:50%;display:grid;place-items:center;color:var(--tx3)}
+.drop h3{font-size:16px}
+.drop p{color:var(--tx2);font-size:13px;margin-top:6px}
+.drop .btn{margin-top:18px}
+
+/* ── player bar ─────────────────────────────── */
+.pbar{height:var(--bar-h);flex:none;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 16px;position:relative;background:var(--bg)}
+.pbar-art{width:104px;height:58px;flex:none;border-radius:9px;overflow:hidden;border:1px solid var(--line);background:var(--surface2);position:relative;cursor:pointer}
+.art-ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--tx3)}
+.art-load{position:absolute;inset:0;background:var(--accent-soft);animation:pulse 1.2s ease infinite}
+.pbar-meta{width:230px;min-width:0;flex:none}
+.pbar-err{display:flex;align-items:center;gap:8px;color:var(--danger);font-size:12.5px}
+.pbar-time{flex:none;font-size:12px;color:var(--tx2)}
+.transport{display:flex;align-items:center;gap:2px}
+.play-btn{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-tx);display:grid;place-items:center;margin:0 6px;transition:transform var(--t1) var(--ease),background var(--t1)}
+.play-btn:hover{background:#EDB44E}
+.play-btn:active{transform:scale(.94)}
+.play-btn:disabled{background:var(--surface2);color:var(--tx3);cursor:not-allowed}
+.pbar-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.vol{width:90px;appearance:none;-webkit-appearance:none;height:22px;background:transparent;cursor:pointer}
+.vol::-webkit-slider-runnable-track{height:2px;background:var(--line2);border-radius:2px}
+.vol::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:var(--accent);margin-top:-4.5px}
+.vol::-moz-range-track{height:2px;background:var(--line2);border-radius:2px}
+.vol::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:var(--accent)}
+.pbar-scrub{position:absolute;left:0;right:0;bottom:0;height:16px}
+.scrub{position:relative;height:100%;cursor:pointer;touch-action:none}
+.scrub .scrub-line{position:absolute;left:0;right:0;height:2px;background:var(--line2);border-radius:2px}
+.scrub .scrub-fill{height:100%;background:var(--accent);border-radius:2px}
+.scrub .scrub-thumb{position:absolute;width:11px;height:11px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);top:50%;opacity:0;transition:opacity var(--t1)}
+.scrub:hover .scrub-thumb,.scrub:focus-visible .scrub-thumb,.scrub.drag .scrub-thumb{opacity:1}
+.scrub.bar .scrub-line{bottom:2px}
+.scrub.bar .scrub-thumb{top:auto;bottom:7px;transform:translateX(-50%)}
+.scrub.np{height:22px}
+.scrub.np .scrub-line{top:11px}
+.mini-dot{position:absolute;right:7px;bottom:7px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+
+#yt-host{position:fixed;z-index:120;display:none;background:#000;border:1px solid var(--line2);border-radius:10px;overflow:hidden;transition:left var(--t2) var(--ease),top var(--t2) var(--ease),width var(--t2) var(--ease),height var(--t2) var(--ease)}
+#yt-host.noanim{transition:none}
+#yt-host iframe{width:100%;height:100%;display:block}
+
+/* ── now playing ────────────────────────────── */
+.np{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;animation:npin var(--t2) var(--ease)}
+@keyframes npin{from{opacity:0;transform:translateY(14px)}}
+.np-top{display:flex;align-items:center;gap:12px;padding:14px 20px;position:relative}
+.np-eyebrow{position:absolute;left:50%;transform:translateX(-50%)}
+.np-top-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.np-body{flex:1;display:flex;align-items:center;justify-content:center;gap:60px;padding:8px 48px 40px;min-height:0;overflow:auto}
+.np-stage{width:min(600px,calc((100dvh - 320px)*1.5),100%);aspect-ratio:16/9;border-radius:16px;background:#000;overflow:hidden;position:relative;border:1px solid var(--line);flex:none}
+.np-stage.sq{width:min(440px,calc(100dvh - 420px),100%);aspect-ratio:1}
+.np-stage img{width:100%;height:100%;object-fit:cover}
+.np-remote-tag{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;font-size:11px;background:rgba(10,10,11,.78);border:1px solid var(--line2);border-radius:999px;padding:6px 12px}
+.np-info{width:360px;max-width:40vw;flex:none}
+.np-title{font-size:clamp(22px,2.4vw,30px);font-weight:700;letter-spacing:-.015em;line-height:1.12;margin:10px 0 6px}
+.np-artist{color:var(--tx2);font-size:15px}
+.np-scrub-row{display:flex;align-items:center;gap:12px;margin-top:28px;font-size:12px;color:var(--tx2)}
+.np-scrub-row .scrub-wrap{flex:1}
+.np-actions{display:flex;align-items:center;gap:6px;margin-top:18px}
+.play-btn.big{width:62px;height:62px;margin:0 12px}
+.np-error{display:flex;align-items:center;gap:10px;color:var(--danger);font-size:13px;margin-top:18px}
+.np-hint{color:var(--tx3);font-size:12.5px;margin-top:26px;line-height:1.6;max-width:340px}
+
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(370px,94vw);background:var(--surface);border-left:1px solid var(--line);transform:translateX(102%);transition:transform var(--t2) var(--ease);display:flex;flex-direction:column;z-index:5}
+.drawer.open{transform:none}
+.drawer-h{display:flex;align-items:center;gap:8px;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+.drawer-h .grow{flex:1}
+.drawer-list{flex:1;overflow-y:auto;padding:8px}
+.qrow{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;position:relative}
+.qrow:hover{background:var(--surface2)}
+.qrow.cur::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:18px;border-radius:2px;background:var(--accent)}
+.qidx{width:18px;text-align:center;color:var(--tx3);font-size:11px;flex:none}
+.qart{width:38px;height:38px;border-radius:7px;object-fit:cover;border:1px solid var(--line);flex:none}
+.qmeta{flex:1;min-width:0}
+.qctl{display:flex;gap:2px;opacity:0;transition:opacity var(--t1)}
+.qrow:hover .qctl,.qrow:focus-within .qctl{opacity:1}
+
+/* ── sessions ───────────────────────────────── */
+.dev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:22px}
+.dev-card{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:20px}
+.dev-card.auth{border-color:rgba(226,166,59,.45)}
+.dev-head{display:flex;align-items:center;gap:10px}
+.dev-name{font:500 13px var(--mono)}
+.dev-head .chip{margin-left:auto}
+.dev-track{margin:16px 0 4px}
+.meter{height:3px;background:var(--line2);border-radius:2px;margin-top:14px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.dev-time{font:400 11.5px var(--mono);color:var(--tx3);margin-top:8px}
+.dev-actions{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
+.dev-note{color:var(--tx3);font-size:12px;margin-top:12px}
+.log-wrap{margin-top:40px;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.log-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--surface)}
+.log-h .mono{font-size:11px;color:var(--tx3)}
+.log{max-height:240px;overflow-y:auto;padding:10px 18px;font:400 11.5px/2.1 var(--mono);color:var(--tx2)}
+.log-line{display:grid;grid-template-columns:96px 16px 110px 84px 1fr 130px 56px;gap:10px;white-space:nowrap;animation:rise var(--t2) var(--ease)}
+.log-line .lt{color:var(--tx3)}
+.log-line .lr{color:var(--accent)}
+.log-line .lc{text-align:right;color:var(--tx3)}
+.sess-actions{margin-top:20px;display:flex;gap:10px}
+.inline-pkt{font:500 12px var(--mono);color:var(--tx2)}
+
+/* ── overlays ───────────────────────────────── */
+.net-banner{position:fixed;top:0;left:0;right:0;z-index:130;height:36px;display:flex;align-items:center;justify-content:center;gap:10px;background:#221A0C;color:var(--accent);font:500 12px var(--mono);border-bottom:1px solid rgba(226,166,59,.25)}
+.toasts{position:fixed;right:18px;bottom:calc(var(--bar-h) + 18px);z-index:110;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{display:flex;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line2);border-radius:12px;padding:11px 16px;font-size:13.5px;box-shadow:0 10px 34px rgba(0,0,0,.5);animation:rise var(--t2) var(--ease)}
+.toast .ic{color:var(--accent)}
+.toast.warn .ic{color:var(--danger)}
+.menu-back{position:fixed;inset:0;z-index:119}
+.menu{position:fixed;z-index:121;background:var(--surface2);border:1px solid var(--line2);border-radius:14px;padding:6px;min-width:230px;box-shadow:0 14px 44px rgba(0,0,0,.5);animation:rise var(--t1) var(--ease)}
+.menu-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 11px;border-radius:9px;font-size:13px;color:var(--tx2);transition:background var(--t1),color var(--t1)}
+.menu-item:hover{background:var(--surface);color:var(--tx)}
+.menu-item.accent{color:var(--accent)}
+.menu-item.danger{color:var(--danger)}
+.menu-sep{height:1px;background:var(--line);margin:6px 4px}
+.menu-input{display:flex;gap:6px;padding:6px}
+.menu-input .input{padding:8px 10px;font-size:13px}
+
+.modal-back{position:fixed;inset:0;z-index:125;background:rgba(5,5,6,.74);display:grid;place-items:center;padding:20px;animation:fadein var(--t1) ease}
+@keyframes fadein{from{opacity:0}}
+.modal{width:min(620px,100%);max-height:86dvh;overflow-y:auto;background:var(--bg);border:1px solid var(--line2);border-radius:20px;padding:30px;animation:rise var(--t2) var(--ease)}
+.modal h3{font-size:19px;letter-spacing:-.01em;margin-bottom:4px}
+.modal h4{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:28px 0 10px}
+.modal p,.modal li{color:var(--tx2);font-size:13.5px;line-height:1.7}
+.modal ul{padding-left:18px}
+.modal .close-x{position:sticky;float:right;top:0}
+.kbd-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--tx2)}
+kbd{font:500 11px var(--mono);background:var(--surface2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:2px 7px;color:var(--tx)}
+.data-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btn.danger{color:var(--danger);border-color:rgba(229,72,77,.4)}
+.test-line{display:flex;gap:10px;font:400 12px/1.9 var(--mono);color:var(--tx2)}
+.test-line .ok{color:#7EC98F}.test-line .no{color:var(--danger)}
+
+@media (max-width:920px){
+  .hide-sm{display:none}
+  .body{flex-direction:column}
+  .rail{width:auto;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:6px 10px;overflow-x:auto}
+  .rail-stat{display:none}
+  .rail a.active::before{left:12px;right:12px;top:auto;bottom:0;transform:none;width:auto;height:2px}
+  .page{padding:24px 18px 44px}
+  .pbar{gap:10px;padding:0 10px}
+  .pbar-meta{width:auto;flex:1;min-width:0}
+  .pbar-art{width:88px;height:50px}
+  .pbar-time{display:none}
+  .np-body{flex-direction:column;align-items:flex-start;gap:22px;padding:4px 20px 40px;overflow-y:auto}
+  .np-stage{width:min(620px,100%)}
+  .np-info{width:100%;max-width:560px}
+  .log-line{grid-template-columns:90px 14px 90px 70px 1fr 54px}
+  .log-line .lp{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<noscript><p style="padding:24px">velos needs JavaScript to run.</p></noscript>
+<div id="app"></div>
+<div id="yt-host" aria-hidden="true"><div id="yt-slot"></div></div>
+
+<script type="module">
+import { h, render, Component } from 'https://esm.sh/preact@10.19.6';
+import { useState, useEffect, useLayoutEffect, useRef } from 'https://esm.sh/preact@10.19.6/hooks';
+import htm from 'https://esm.sh/htm@3.1.1';
+
+const html = htm.bind(h);
+const Fragment = Component;
+
+/* ── utils ─────────────────────────────────────────────────────────── */
+const ok = value => ({ ok: true, value });
+const err = error => ({ ok: false, error });
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = p => p + '-' + Math.random().toString(36).slice(2, 8);
+
+function fmt(ms) {
+  if (ms == null || !isFinite(ms) || ms <= 0) return '0:00';
+  const s = Math.round(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function fmtClock(ts) {
+  const d = new Date(ts);
+  return d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+}
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const b64u = {
+  enc: s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: s => {
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    return new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+  }
+};
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      const done = document.execCommand('copy'); ta.remove(); return done;
+    } catch { return false; }
+  }
+}
+
+/* ── tiny reactive store ───────────────────────────────────────────── */
+function store(value) {
+  const subs = new Set();
+  return {
+    get: () => value,
+    set(v) { value = v; subs.forEach(f => f(value)); },
+    update(fn) { this.set(fn(value)); },
+    sub(f) { subs.add(f); return () => subs.delete(f); }
+  };
+}
+function useStore(st) {
+  const [, tick] = useState(0);
+  useEffect(() => st.sub(() => tick(t => t + 1)), []);
+  return st.get();
+}
+
+/* ── domain: tracks, validation, metadata ──────────────────────────── */
+const tracks = new Map();
+const blobs = new Map();
+const trackById = id => tracks.get(id);
+
+function sanitizeName(s) { return String(s ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 80); }
+function titleFromFile(name) {
+  const base = name.replace(/\.[^.]+$/, '');
+  const parts = base.split(' - ');
+  return (parts.length > 1 ? parts.slice(1).join(' - ') : base).trim();
+}
+function artistFromFile(name) {
+  const parts = name.replace(/\.[^.]+$/, '').split(' - ');
+  return parts.length > 1 ? parts[0].trim() : null;
+}
+function makeYT(videoId, title, artist, artwork) {
+  return { id: 'yt:' + videoId, source: 'youtube', videoId, title: sanitizeName(title) || 'YouTube video', artist: sanitizeName(artist) || 'Unknown artist', artwork, durationMs: 0, addedAt: Date.now() };
+}
+function makeLocal(file) {
+  const fileId = file.name + '|' + file.size;
+  return { id: 'local:' + fileId, source: 'local', fileId, title: titleFromFile(file.name) || file.name, artist: artistFromFile(file.name) || 'Local import', size: file.size, durationMs: 0, addedAt: Date.now() };
+}
+
+function parseVideoId(input) {
+  const s = String(input ?? '').trim();
+  if (!s) return err('Paste a YouTube link or video ID.');
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return ok(s);
+  const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  return m ? ok(m[1]) : err('That does not look like a YouTube link or an 11-character video ID.');
+}
+function normalizeOEmbed(videoId, raw) {
+  if (!raw || typeof raw.title !== 'string') return err('Unexpected metadata from YouTube.');
+  return ok({
+    title: sanitizeName(raw.title),
+    artist: sanitizeName(raw.author_name),
+    artwork: typeof raw.thumbnail_url === 'string' ? raw.thumbnail_url : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+  });
+}
+async function fetchOEmbed(videoId, tries = 3) {
+  const cached = cacheGet('oembed', videoId);
+  if (cached) return ok(cached);
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + videoId)}&format=json`);
+      if (r.status === 404) return err('Video not found on YouTube.');
+      if (r.status === 401 || r.status === 403) return err('The owner disabled embedding for this video.');
+      if (!r.ok) throw new Error('http ' + r.status);
+      const norm = normalizeOEmbed(videoId, await r.json());
+      if (norm.ok) cacheSet('oembed', videoId, norm.value);
+      return norm;
+    } catch { if (i < tries - 1) await sleep(350 * 2 ** i); }
+  }
+  return err(navigator.onLine ? 'YouTube metadata is unreachable right now.' : 'You appear to be offline.');
+}
+
+const data = store({ order: [], playlists: [], likes: [], recent: [], stats: { day: new Date().toDateString(), plays: 0, ms: 0 } });
+function addTrack(t) {
+  if (!tracks.has(t.id)) tracks.set(t.id, t);
+  const d = data.get();
+  if (!d.order.includes(t.id)) data.set({ ...d, order: [t.id, ...d.order] });
+}
+function toggleLike(id) {
+  const d = data.get();
+  data.set({ ...d, likes: d.likes.includes(id) ? d.likes.filter(x => x !== id) : [id, ...d.likes] });
+  outboxTouch(); persist();
+}
+function pushRecent(id) {
+  const d = data.get();
+  data.set({ ...d, recent: [id, ...d.recent.filter(x => x !== id)].slice(0, 24) });
+}
+function bumpPlay() {
+  const d = data.get(); const today = new Date().toDateString();
+  const s = d.stats.day === today ? d.stats : { day: today, plays: 0, ms: 0 };
+  data.set({ ...d, stats: { ...s, plays: s.plays + 1 } });
+}
+function addListen(delta) {
+  const d = data.get(); const today = new Date().toDateString();
+  const s = d.stats.day === today ? d.stats : { day: today, plays: 0, ms: 0 };
+  data.set({ ...d, stats: { ...s, ms: s.ms + delta } });
+}
+function createPlaylist(name, ids = []) {
+  const p = { id: uid('pl'), name: sanitizeName(name) || 'Untitled', ids, createdAt: Date.now() };
+  data.update(d => ({ ...d, playlists: [p, ...d.playlists] }));
+  persist(); return p;
+}
+function addToPlaylist(pid, tid) {
+  data.update(d => ({ ...d, playlists: d.playlists.map(p => p.id === pid && !p.ids.includes(tid) ? { ...p, ids: [...p.ids, tid] } : p) }));
+  outboxTouch(); persist();
+}
+function removeFromPlaylist(pid, tid) {
+  data.update(d => ({ ...d, playlists: d.playlists.map(p => p.id === pid ? { ...p, ids: p.ids.filter(x => x !== tid) } : p) }));
+  outboxTouch(); persist();
+}
+function deletePlaylist(pid) {
+  data.update(d => ({ ...d, playlists: d.playlists.filter(p => p.id !== pid) }));
+  persist();
+}
+function removeTrackEverywhere(id) {
+  const p = P.get();
+  if (p.trackId === id) dispatch({ type: 'PAUSE' });
+  if (p.queue.includes(id)) dispatch({ type: 'QUEUE_REMOVE', qpos: p.queue.indexOf(id) });
+  const t = tracks.get(id);
+  if (t?.fileId && blobs.has(t.fileId)) { URL.revokeObjectURL(blobs.get(t.fileId)); blobs.delete(t.fileId); }
+  data.update(d => ({
+    ...d,
+    order: d.order.filter(x => x !== id),
+    likes: d.likes.filter(x => x !== id),
+    recent: d.recent.filter(x => x !== id),
+    playlists: d.playlists.map(pl => ({ ...pl, ids: pl.ids.filter(x => x !== id) }))
+  }));
+  persist();
+}
+
+/* ── persistence (boundary-validated reads) ────────────────────────── */
+const KEY = 'velos.v1', CACHE_KEY = 'velos.cache.v1';
+function parseYTMeta(t) {
+  if (typeof t.videoId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(t.videoId)) return err('bad id');
+  return ok(makeYT(t.videoId, t.title, t.artist, t.artwork));
+}
+function parseLocalMeta(t) {
+  if (typeof t.fileId !== 'string' || !t.fileId.includes('|')) return err('bad file');
+  const [name, size] = t.fileId.split('|');
+  return ok({ ...makeLocal({ name, size: +size || 0 }), title: sanitizeName(t.title) || name, artist: sanitizeName(t.artist), durationMs: +t.durationMs || 0 });
+}
+function parsePersisted(j) {
+  if (!j || j.v !== 1) return err('version');
+  const order = []; const seen = new Set();
+  for (const t of (Array.isArray(j.tracks) ? j.tracks : []).slice(0, 2000)) {
+    const p = t.source === 'youtube' ? parseYTMeta(t) : parseLocalMeta(t);
+    if (p.ok && !seen.has(p.value.id)) { tracks.set(p.value.id, p.value); order.push(p.value.id); seen.add(p.value.id); }
+  }
+  const ids = a => Array.isArray(a) ? a.filter(x => typeof x === 'string' && seen.has(x)).slice(0, 1000) : [];
+  const st = j.stats || {};
+  return ok({
+    order,
+    playlists: (Array.isArray(j.playlists) ? j.playlists : []).slice(0, 100).map(p => ({ id: String(p.id || uid('pl')), name: sanitizeName(p.name), ids: ids(p.ids), createdAt: +p.createdAt || Date.now() })).filter(p => p.name),
+    likes: ids(j.likes), recent: ids(j.recent),
+    stats: { day: String(st.day || new Date().toDateString()), plays: +st.plays || 0, ms: +st.ms || 0 },
+    lamport: Number.isFinite(j.lamport) ? j.lamport : 1
+  });
+}
+function loadPersisted() {
+  try { const p = parsePersisted(JSON.parse(localStorage.getItem(KEY))); return p.ok ? p.value : null; }
+  catch { return null; }
+}
+function serializeTrack(t) {
+  const base = { source: t.source, title: t.title, artist: t.artist, durationMs: t.durationMs, addedAt: t.addedAt };
+  return t.source === 'youtube' ? { ...base, videoId: t.videoId, artwork: t.artwork } : { ...base, fileId: t.fileId };
+}
+let saveTimer;
+function persistNow() {
+  const d = data.get();
+  const out = {
+    v: 1,
+    tracks: d.order.map(trackById).filter(Boolean).map(serializeTrack),
+    playlists: d.playlists, likes: d.likes, recent: d.recent, stats: d.stats, lamport: syncLamport
+  };
+  try { localStorage.setItem(KEY, JSON.stringify(out)); } catch {}
+}
+function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(persistNow, 400); }
+
+function cacheGet(ns, k) {
+  try {
+    const e = (JSON.parse(localStorage.getItem(CACHE_KEY)) || {})[ns]?.[k];
+    return e && Date.now() - e.at < 7 * 864e5 ? e.v : null;
+  } catch { return null; }
+}
+function cacheSet(ns, k, v) {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY)) || {};
+    (c[ns] = c[ns] || {})[k] = { v, at: Date.now() };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+  } catch {}
+}
+
+/* ── connectivity + symbolic outbox ────────────────────────────────── */
+const net = store({ online: navigator.onLine, pending: 0, syncedAt: 0 });
+function outboxTouch() {
+  const n = net.get();
+  net.set({ ...n, pending: n.pending + 1 });
+  scheduleFlush();
+}
+function scheduleFlush() {
+  if (!net.get().online) return;
+  setTimeout(() => {
+    const n = net.get();
+    if (n.pending > 0) net.set({ ...n, pending: 0, syncedAt: Date.now() });
+  }, 900 + Math.random() * 700);
+}
+addEventListener('online', () => { net.update(n => ({ ...n, online: true })); scheduleFlush(); });
+addEventListener('offline', () => net.update(n => ({ ...n, online: false })));
+
+/* ── player state machine (pure) ───────────────────────────────────── */
+const initialPlayer = {
+  status: 'idle', trackId: null, positionMs: 0, durationMs: 0,
+  volume: 0.9, muted: false, repeat: 'off', shuffle: false,
+  queue: [], order: [], index: -1, buffering: false, error: null, remote: null, isPlaying: false
+};
+const identity = n => Array.from({ length: n }, (_, i) => i);
+function shuffledOrder(n, first) {
+  const rest = identity(n).filter(i => i !== first);
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return first == null ? rest : [first, ...rest];
+}
+function loadInto(s, id, queue, qIdx) {
+  return {
+    ...s, queue, order: s.shuffle ? shuffledOrder(queue.length, qIdx) : identity(queue.length),
+    index: (s.shuffle ? s.order : identity(queue.length)).indexOf(qIdx),
+    trackId: id, status: 'loading', positionMs: 0,
+    durationMs: trackById(id)?.durationMs || 0, error: null, remote: null, isPlaying: true
+  };
+}
+function playerReducer(s, ev) {
+  const curQ = s.order[s.index] != null ? s.queue[s.order[s.index]] : null;
+  switch (ev.type) {
+    case 'LOAD': {
+      if (ev.id === s.trackId && s.status === 'ready')
+        return { ...s, status: 'ready', positionMs: 0, isPlaying: true, remote: null, error: null };
+      const queue = ev.queue ?? s.queue;
+      let qIdx = ev.position != null ? ev.position : queue.indexOf(ev.id);
+      if (qIdx < 0) return loadInto(s, ev.id, [...queue, ev.id], queue.length);
+      return loadInto(s, ev.id, queue, qIdx);
+    }
+    case 'LOADED': return { ...s, status: 'ready', durationMs: ev.durationMs || s.durationMs, buffering: false };
+    case 'TICK': return { ...s, positionMs: ev.positionMs, buffering: ev.buffering ?? s.buffering };
+    case 'BUFFER': return { ...s, buffering: ev.on };
+    case 'PLAY': return s.status === 'ready' ? { ...s, isPlaying: true, remote: null } : s;
+    case 'PAUSE': return { ...s, isPlaying: false };
+    case 'TOGGLE': return playerReducer(s, s.isPlaying ? 'PAUSE' : 'PLAY');
+    case 'SEEK': return { ...s, positionMs: clamp(ev.positionMs, 0, s.durationMs || ev.positionMs) };
+    case 'SET_VOLUME': return { ...s, volume: clamp(ev.v, 0, 1), muted: false };
+    case 'TOGGLE_MUTE': return { ...s, muted: !s.muted };
+    case 'SET_REPEAT': return { ...s, repeat: { off: 'all', all: 'one', one: 'off' }[s.repeat] };
+    case 'SHUFFLE': {
+      if (!s.queue.length) return { ...s, shuffle: !s.shuffle };
+      const qIdx = s.order[s.index] ?? 0;
+      const order = !s.shuffle ? shuffledOrder(s.queue.length, qIdx) : identity(s.queue.length);
+      return { ...s, shuffle: !s.shuffle, order, index: order.indexOf(qIdx) };
+    }
+    case 'ENDED': case 'NEXT': {
+      const auto = ev.type === 'ENDED';
+      if (auto && s.repeat === 'one') return { ...s, positionMs: 0, isPlaying: true };
+      const ni = s.index + 1;
+      if (ni < s.order.length) {
+        const id = s.queue[s.order[ni]];
+        return { ...s, index: ni, trackId: id, status: 'loading', positionMs: 0, durationMs: trackById(id)?.durationMs || 0, isPlaying: true, error: null };
+      }
+      if (s.repeat === 'all' && s.order.length) {
+        const id = s.queue[s.order[0]];
+        return { ...s, index: 0, trackId: id, status: 'loading', positionMs: 0, durationMs: trackById(id)?.durationMs || 0, isPlaying: true, error: null };
+      }
+      if (!auto && s.order.length) return { ...s, isPlaying: false, positionMs: 0 };
+      return { ...s, isPlaying: false, positionMs: 0 };
+    }
+    case 'PREV': {
+      if (!s.order.length) return s;
+      if (s.positionMs > 3000) return { ...s, positionMs: 0 };
+      const pi = s.index > 0 ? s.index - 1 : (s.repeat === 'all' ? s.order.length - 1 : 0);
+      const id = s.queue[s.order[pi]];
+      return { ...s, index: pi, trackId: id, status: 'loading', positionMs: 0, durationMs: trackById(id)?.durationMs || 0, isPlaying: true, error: null };
+    }
+    case 'ERROR': return { ...s, status: 'error', isPlaying: false, buffering: false, error: ev.message };
+    case 'QUEUE_ADD':
+      return { ...s, queue: [...s.queue, ev.id], order: [...s.order, s.queue.length] };
+    case 'QUEUE_NEXT': {
+      if (curQ == null) return playerReducer(s, { type: 'QUEUE_ADD', id: ev.id });
+      const qpos = s.order[s.index] + 1;
+      const queue = [...s.queue.slice(0, qpos), ev.id, ...s.queue.slice(qpos)];
+      const order = s.order.map(i => i >= qpos ? i + 1 : i);
+      order.splice(s.index + 1, 0, qpos);
+      return { ...s, queue, order };
+    }
+    case 'QUEUE_REMOVE': {
+      const pos = s.order.indexOf(ev.qpos);
+      if (pos < 0) return s;
+      const queue = s.queue.filter((_, i) => i !== ev.qpos);
+      const order = s.order.filter(i => i !== ev.qpos).map(i => i > ev.qpos ? i - 1 : i);
+      if (!order.length)
+        return { ...s, queue: [], order: [], index: -1, trackId: null, status: 'idle', isPlaying: false, positionMs: 0, durationMs: 0, remote: null };
+      const index = pos < s.index ? s.index - 1 : pos === s.index ? Math.min(pos, order.length - 1) : s.index;
+      const trackId = queue[order[index]];
+      return { ...s, queue, order, index, trackId, status: trackId !== s.trackId ? 'loading' : s.status, positionMs: trackId !== s.trackId ? 0 : s.positionMs, durationMs: trackById(trackId)?.durationMs || 0, error: null };
+    }
+    case 'QUEUE_MOVE': {
+      const from = clamp(ev.from, 0, s.order.length - 1), to = clamp(ev.to, 0, s.order.length - 1);
+      if (from === to) return s;
+      const order = [...s.order];
+      [order[from], order[to]] = [order[to], order[from]];
+      return { ...s, order, index: order.indexOf(s.order[s.index]) };
+    }
+    case 'QUEUE_CLEAR': {
+      if (curQ == null) return { ...s, queue: [], order: [], index: -1 };
+      return { ...s, queue: [curQ], order: [0], index: 0 };
+    }
+    case 'REMOTE': {
+      const r = ev.session;
+      const qi = s.queue.indexOf(r.trackId);
+      const queue = qi >= 0 ? s.queue : [r.trackId];
+      const order = qi >= 0 ? s.order : [0];
+      const oi = order.indexOf(queue.indexOf(r.trackId));
+      return { ...s, remote: r, isPlaying: false, buffering: false, error: null, status: 'ready', trackId: r.trackId, positionMs: r.positionMs, durationMs: trackById(r.trackId)?.durationMs || s.durationMs, queue, order, index: Math.max(0, oi) };
+    }
+    case 'REMOTE_TICK':
+      return { ...s, positionMs: ev.positionMs, remote: { ...s.remote, positionMs: ev.positionMs, isPlaying: ev.isPlaying } };
+    case 'TRANSFER_LOCAL':
+      return { ...s, remote: null, isPlaying: true, positionMs: ev.positionMs, status: 'ready', error: null };
+    default: return s;
+  }
+}
+
+/* ── engines (PlaybackEngine adapters) ─────────────────────────────── */
+class LocalEngine {
+  constructor() {
+    this.audio = new Audio();
+    this.audio.preload = 'metadata';
+    this.audio.volume = 0.9;
+    this.audio.addEventListener('loadedmetadata', () => {
+      if (currentTrack()?.source === 'local') dispatch({ type: 'LOADED', durationMs: (this.audio.duration || 0) * 1000 });
+    });
+    this.audio.addEventListener('timeupdate', () => {
+      const p = P.get();
+      if (p.isPlaying && currentTrack()?.source === 'local' && !p.remote)
+        dispatch({ type: 'TICK', positionMs: this.audio.currentTime * 1000 });
+    });
+    this.audio.addEventListener('ended', () => dispatch({ type: 'ENDED' }));
+    this.audio.addEventListener('play', () => { if (!P.get().isPlaying) dispatch({ type: 'PLAY' }); });
+    this.audio.addEventListener('pause', () => { const p = P.get(); if (p.isPlaying && !p.remote) dispatch({ type: 'PAUSE' }); });
+    this.audio.addEventListener('error', () => dispatch({ type: 'ERROR', message: 'This file could not be decoded.' }));
+  }
+  load(t) {
+    const url = blobs.get(t.fileId);
+    if (url && this.audio.src !== url) this.audio.src = url;
+    this.audio.currentTime = 0;
+  }
+  play() { this.audio.play().catch(() => dispatch({ type: 'ERROR', message: 'Playback was blocked — press play to try again.' })); }
+  pause() { this.audio.pause(); }
+  seek(ms) { if (isFinite(this.audio.duration)) this.audio.currentTime = ms / 1000; }
+  setVolume(v, muted) { this.audio.volume = v; this.audio.muted = muted; }
+  position() { return this.audio.currentTime * 1000; }
+}
+class YouTubeEngine {
+  constructor() { this.player = null; this._api = null; }
+  ensure() {
+    if (this.player) return Promise.resolve();
+    if (this._api) return this._api;
+    this._api = new Promise(res => {
+      if (window.YT && window.YT.Player) return res();
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { prev && prev(); res(); };
+      const sc = document.createElement('script');
+      sc.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(sc);
+    }).then(() => new Promise(res => {
+      const playerVars = { controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0 };
+      if (location.protocol.startsWith('http')) playerVars.origin = location.origin;
+      this.player = new YT.Player('yt-slot', {
+        width: '100%', height: '100%', playerVars,
+        events: {
+          onReady: () => { res(); this.setVolume(P.get().volume, P.get().muted); },
+          onStateChange: e => this.onState(e.data),
+          onError: c => this.onError(c)
+        }
+      });
+    }));
+    return this._api;
+  }
+  load(videoId, autoplay) {
+    this.ensure().then(() => autoplay ? this.player.loadVideoById(videoId) : this.player.cueVideoById(videoId));
+  }
+  play() { this.ensure().then(() => this.player.playVideo && this.player.playVideo()); }
+  pause() { if (this.player?.pauseVideo) this.player.pauseVideo(); }
+  seek(ms) { if (this.player?.seekTo) this.player.seekTo(ms / 1000, true); }
+  setVolume(v, muted) {
+    if (!this.player?.setVolume) return;
+    this.player.setVolume(Math.round(v * 100));
+    muted ? this.player.mute() : this.player.unMute();
+  }
+  position() { try { return (this.player?.getCurrentTime?.() || 0) * 1000; } catch { return 0; } }
+  duration() { try { return (this.player?.getDuration?.() || 0) * 1000; } catch { return 0; } }
+  onState(st) {
+    const p = P.get();
+    if (currentTrack()?.source !== 'youtube') return;
+    if (st === 1) {
+      if (p.status !== 'ready') dispatch({ type: 'LOADED', durationMs: this.duration() });
+      if (!p.isPlaying) dispatch({ type: 'PLAY' });
+      if (p.buffering) dispatch({ type: 'BUFFER', on: false });
+    }
+    else if (st === 2) { if (p.isPlaying && !p.remote) dispatch({ type: 'PAUSE' }); }
+    else if (st === 0) dispatch({ type: 'ENDED' });
+    else if (st === 3) dispatch({ type: 'BUFFER', on: true });
+  }
+  onError(code) {
+    const map = {
+      2: 'YouTube rejected that video ID.',
+      5: 'The video cannot be played right now.',
+      100: 'This video was removed from YouTube.',
+      101: 'The owner disabled embedding for this video.',
+      150: 'The owner disabled embedding for this video.'
+    };
+    dispatch({ type: 'ERROR', message: map[code] || 'YouTube playback failed.' });
+  }
+}
+const engines = { youtube: new YouTubeEngine(), local: new LocalEngine() };
+const engineFor = t => t.source === 'youtube' ? engines.youtube : engines.local;
+const currentTrack = () => trackById(P.get().trackId);
+
+/* ── media session (lock-screen controls) ──────────────────────────── */
+function mediaMeta(t) {
+  if (!('mediaSession' in navigator)) return;
+  const art = t.source === 'youtube' ? t.artwork : coverFor(t);
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: t.title, artist: t.artist, album: 'velos',
+    artwork: [{ src: art, sizes: t.source === 'youtube' ? '480x360' : '512x512', type: t.source === 'youtube' ? 'image/jpeg' : 'image/png' }]
+  });
+}
+function mediaState(playing) {
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+}
+if ('mediaSession' in navigator) {
+  const ms = navigator.mediaSession;
+  const set = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
+  set('play', () => dispatch({ type: 'PLAY' }));
+  set('pause', () => dispatch({ type: 'PAUSE' }));
+  set('previoustrack', () => dispatch({ type: 'PREV' }));
+  set('nexttrack', () => dispatch({ type: 'NEXT' }));
+  set('seekto', d => dispatch({ type: 'SEEK', positionMs: d.seekTime * 1000 }));
+  set('seekbackward', () => dispatch({ type: 'SEEK', positionMs: P.get().positionMs - 10000 }));
+  set('seekforward', () => dispatch({ type: 'SEEK', positionMs: P.get().positionMs + 10000 }));
+}
+
+/* ── generated cover art for local files ───────────────────────────── */
+const coverCache = new Map();
+const PALETTES = [['#B0472B', '#F2E9DC'], ['#2F6D62', '#EAF2EE'], ['#B98A2D', '#181105'], ['#41597F', '#E8EDF5'], ['#8C4A5E', '#F6E8EC'], ['#5E6B33', '#F0F2E4']];
+function coverFor(t) {
+  if (coverCache.has(t.id)) return coverCache.get(t.id);
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const x = c.getContext('2d');
+  const [bg, fg] = PALETTES[hash(t.id) % PALETTES.length];
+  const s = hash(t.title || t.id);
+  x.fillStyle = bg; x.fillRect(0, 0, 512, 512);
+  const cx = 150 + (s % 212), cy = 130 + ((s >> 3) % 190);
+  x.strokeStyle = fg; x.lineWidth = 10;
+  for (let i = 0; i < 4; i++) {
+    const flip = (s >> i) & 1;
+    x.beginPath(); x.arc(cx, cy, 62 + i * 34, flip ? 0.4 : 3.5, flip ? 5.5 : 8.6); x.stroke();
+  }
+  x.globalAlpha = 1; x.fillStyle = fg;
+  x.beginPath(); x.arc(cx, cy, 11, 0, 7); x.fill();
+  const ini = (t.title || '').split(/\s+/).slice(0, 2).map(w => (w[0] || '').toUpperCase()).join('');
+  x.font = '700 92px "Space Grotesk", sans-serif';
+  x.fillText(ini || 'RS', 40, 468);
+  x.font = '500 21px "IBM Plex Mono", monospace'; x.globalAlpha = 0.75;
+  x.fillText('RSN-' + (1000 + s % 9000), 40, 62); x.globalAlpha = 1;
+  const url = c.toDataURL('image/png');
+  coverCache.set(t.id, url);
+  return url;
+}
+if (document.fonts?.ready) document.fonts.ready.then(() => coverCache.clear());
+
+/* ── multi-device sync (LWW on a monotonic clock) ──────────────────── */
+const LOCAL_ID = 'web-' + Math.random().toString(36).slice(2, 6);
+const localDevice = { id: LOCAL_ID, name: 'This browser' };
+let syncLamport = 1;
+const syncS = store({ session: null, devices: [], log: [] });
+
+function syncReducer(session, pkt) {
+  if (!session) return pkt;
+  if (pkt.clock > session.clock) return pkt;
+  if (pkt.clock === session.clock && pkt.deviceId > session.deviceId) return pkt;
+  return session;
+}
+function deviceName(id) {
+  if (id === LOCAL_ID) return localDevice.name;
+  return syncS.get().devices.find(d => d.id === id)?.name || 'device ' + id.slice(-4);
+}
+function pushLog(pkt, reason) {
+  syncS.update(s => ({
+    ...s,
+    log: [{ id: uid('l'), dir: pkt.deviceId === LOCAL_ID ? 'up' : 'in', dev: deviceName(pkt.deviceId), reason, clock: pkt.clock, track: trackById(pkt.trackId)?.title || '—', positionMs: pkt.positionMs, isPlaying: pkt.isPlaying, ts: Date.now() }, ...s.log].slice(0, 60)
+  }));
+}
+function receivePacket(pkt, reason) {
+  const win = syncReducer(syncS.get().session, pkt);
+  if (win === syncS.get().session) return;
+  syncS.update(s => ({ ...s, session: win }));
+  if (reason !== 'tick') pushLog(win, reason);
+  reconcile(win, reason);
+}
+function sendPacket(payload, reason, deviceId) {
+  syncLamport = Math.max(syncLamport, syncS.get().session?.clock || 0) + 1;
+  receivePacket({ deviceId, trackId: payload.trackId, positionMs: Math.round(payload.positionMs), isPlaying: payload.isPlaying, clock: syncLamport, ts: Date.now() }, reason);
+}
+function publishState(reason) {
+  const p = P.get();
+  if (p.remote) return;
+  const session = syncS.get().session;
+  if (session && session.deviceId !== LOCAL_ID) return;
+  sendPacket({ trackId: p.trackId, positionMs: p.positionMs, isPlaying: p.isPlaying }, reason, LOCAL_ID);
+}
+function reconcile(session, reason) {
+  if (session.deviceId === LOCAL_ID) return;
+  const p = P.get();
+  if (p.remote && p.remote.deviceId === session.deviceId) {
+    if (Math.abs(p.positionMs - session.positionMs) > 900 || p.trackId !== session.trackId)
+      dispatch({ type: 'REMOTE_TICK', positionMs: session.positionMs, isPlaying: session.isPlaying });
+  } else {
+    dispatch({ type: 'REMOTE', session });
+  }
+}
+function addSimDevice() {
+  const s = syncS.get();
+  if (s.devices.length >= 2) { toast('Two demo devices are plenty.'); return; }
+  const p = P.get();
+  const d = { id: 'sim-' + Math.random().toString(36).slice(2, 6), name: 'Demo tablet ' + (s.devices.length + 1), trackId: p.trackId, positionMs: 0, durationMs: trackById(p.trackId)?.durationMs || 0, isPlaying: false, linked: true };
+  syncS.update(x => ({ ...x, devices: [...x.devices, d] }));
+  pushLog({ deviceId: d.id, trackId: d.trackId, positionMs: 0, isPlaying: false, clock: syncLamport }, 'join');
+}
+function advanceSim(d) {
+  const p = P.get();
+  const oi = p.order.indexOf(p.queue.indexOf(d.trackId));
+  if (oi >= 0 && oi + 1 < p.order.length) {
+    d.trackId = p.queue[p.order[oi + 1]];
+    d.durationMs = trackById(d.trackId)?.durationMs || 0;
+    d.positionMs = 0;
+  } else { d.isPlaying = false; d.positionMs = 0; }
+}
+setInterval(() => {
+  const s = syncS.get();
+  let dirty = false;
+  for (const d of s.devices) {
+    if (d.isPlaying) {
+      d.positionMs += 500; dirty = true;
+      if (d.durationMs && d.positionMs >= d.durationMs) advanceSim(d);
+    }
+    const session = s.session;
+    if (!d.linked) continue;
+    if (session && session.deviceId === d.id) {
+      if (d.isPlaying) sendPacket({ trackId: d.trackId, positionMs: d.positionMs, isPlaying: true }, 'tick', d.id);
+    } else if (session) {
+      if (session.trackId !== d.trackId) {
+        d.trackId = session.trackId;
+        d.durationMs = trackById(session.trackId)?.durationMs || 0;
+        d.positionMs = session.positionMs;
+        d.isPlaying = session.isPlaying;
+        dirty = true;
+      } else if (Math.abs(d.positionMs - session.positionMs) > 1200 || d.isPlaying !== session.isPlaying) {
+        d.positionMs = session.positionMs; d.isPlaying = session.isPlaying; dirty = true;
+      }
+    }
+  }
+  if (dirty) syncS.update(x => ({ ...x, devices: [...x.devices] }));
+}, 500);
+function simToggle(d) {
+  d.isPlaying = !d.isPlaying;
+  syncS.update(x => ({ ...x, devices: [...x.devices] }));
+  if (d.linked && d.trackId)
+    sendPacket({ trackId: d.trackId, positionMs: d.positionMs, isPlaying: d.isPlaying }, d.isPlaying ? 'play' : 'pause', d.id);
+}
+function simTransfer(d) {
+  if (!d.trackId) { toast('Queue something first — the demo device mirrors this queue.', 'warn'); return; }
+  d.isPlaying = true;
+  syncS.update(x => ({ ...x, devices: [...x.devices] }));
+  if (d.linked) sendPacket({ trackId: d.trackId, positionMs: d.positionMs, isPlaying: true }, 'transfer', d.id);
+}
+function simLink(d) {
+  d.linked = !d.linked;
+  if (d.linked) {
+    const session = syncS.get().session;
+    if (session && session.deviceId !== d.id) {
+      d.trackId = session.trackId;
+      d.durationMs = trackById(session.trackId)?.durationMs || 0;
+      d.positionMs = session.positionMs;
+      d.isPlaying = session.isPlaying;
+    }
+  }
+  syncS.update(x => ({ ...x, devices: [...x.devices] }));
+  pushLog({ deviceId: d.id, trackId: d.trackId, positionMs: d.positionMs, isPlaying: d.isPlaying, clock: syncLamport }, d.linked ? 'reconnect' : 'unlink');
+}
+function simRemove(d) {
+  syncS.update(x => ({ ...x, devices: x.devices.filter(y => y.id !== d.id) }));
+  const session = syncS.get().session;
+  if (session?.deviceId === d.id) dispatch({ type: 'PAUSE' });
+}
+function transferToLocal() {
+  const session = syncS.get().session;
+  if (!session || session.deviceId === LOCAL_ID) return;
+  dispatch({ type: 'TRANSFER_LOCAL', positionMs: session.positionMs });
+}
+
+/* ── dispatch + side effects (engine calls live here) ──────────────── */
+const P = store(initialPlayer);
+function dispatch(ev) {
+  const prev = P.get();
+  const next = playerReducer(prev, ev);
+  if (next !== prev) { P.set(next); applyFx(prev, next, ev); }
+}
+let loadGuard = null;
+function applyFx(prev, next, ev) {
+  const t = trackById(next.trackId);
+  const trackChanged = next.trackId !== prev.trackId;
+  if (trackChanged && t) {
+    engines.local.pause(); engines.youtube.pause();
+    if (t.source === 'youtube' && !net.get().online) {
+      dispatch({ type: 'ERROR', message: 'You are offline — YouTube needs a connection. Your imports keep playing.' });
+      return;
+    }
+    engineFor(t).load(t, next.isPlaying && !next.remote);
+    publishState('load');
+    mediaMeta(t); mediaState(next.isPlaying);
+    clearTimeout(loadGuard);
+    if (t.source === 'youtube' && next.isPlaying)
+      loadGuard = setTimeout(() => { if (P.get().status === 'loading') dispatch({ type: 'ERROR', message: 'Playback did not start — try pressing play.' }); }, 8000);
+  }
+  if (ev.type === 'LOADED' && t && ev.durationMs) { t.durationMs = ev.durationMs; persist(); clearTimeout(loadGuard); }
+  if (prev.isPlaying !== next.isPlaying) {
+    if (t && next.isPlaying) {
+      if (prev.remote && next.remote === null) engineFor(t).seek(next.positionMs);
+      if (prev.durationMs && prev.positionMs >= prev.durationMs - 300 && !trackChanged) engineFor(t).seek(0);
+      engineFor(t).play();
+      bumpPlay(); pushRecent(t.id);
+    } else if (t) engineFor(t).pause();
+    publishState(next.isPlaying ? 'play' : 'pause');
+    mediaState(next.isPlaying);
+  }
+  if (ev.type === 'SEEK' && t) { engineFor(t).seek(ev.positionMs); publishState('seek'); }
+  if (ev.type === 'TRANSFER_LOCAL' && t) { engineFor(t).seek(ev.positionMs); engineFor(t).play(); publishState('transfer'); }
+  if (ev.type === 'ENDED' && next.isPlaying && t && !trackChanged) { engineFor(t).seek(0); engineFor(t).play(); publishState('advance'); }
+  if (!trackChanged && t && next.positionMs === 0 && prev.positionMs > 500 && ['PREV', 'LOAD'].includes(ev.type)) engineFor(t).seek(0);
+  if (ev.type === 'TICK') {
+    const delta = clamp(next.positionMs - prev.positionMs, 0, 1500);
+    if (delta > 0) addListen(delta);
+    persist();
+    publishState('tick');
+  }
+  if (ev.type === 'SET_VOLUME' || ev.type === 'TOGGLE_MUTE') {
+    engines.local.setVolume(next.muted ? 0 : next.volume, next.muted);
+    engines.youtube.setVolume(next.volume, next.muted);
+  }
+}
+setInterval(() => {
+  const p = P.get(); const t = currentTrack();
+  if (!t || !p.isPlaying || p.status !== 'ready' || p.remote || t.source !== 'youtube') return;
+  dispatch({ type: 'TICK', positionMs: engines.youtube.position() });
+}, 500);
+
+/* ── playback helpers used by UI ───────────────────────────────────── */
+function playTrack(t, queueIds) {
+  addTrack(t);
+  const q = queueIds?.length ? queueIds : null;
+  dispatch({ type: 'LOAD', id: t.id, queue: q, position: q ? q.indexOf(t.id) : null });
+}
+function playRow(ids) {
+  if (!ids.length) return;
+  const t = trackById(ids[0]);
+  if (t) { addTrack(t); dispatch({ type: 'LOAD', id: ids[0], queue: ids, position: 0 }); }
+}
+
+/* ── starter shelf (keyless discovery) ─────────────────────────────── */
+const SEED = ['jNQXAC9IVRw', 'bM7SZ5SBzyY', 'YE7VzlLtp-4', 'eRsGyueVLvQ', 'R6MlUcmOul8', 'aqz-KE-bpKQ'];
+const suggestions = store({ ids: [], state: 'idle' });
+async function loadSuggestions() {
+  suggestions.set({ ids: [], state: 'loading' });
+  const res = await Promise.all(SEED.map(async id => ({ id, r: await fetchOEmbed(id) })));
+  const ids = [];
+  for (const { id, r } of res) {
+    if (r.ok) {
+      const t = makeYT(id, r.value.title, r.value.artist, r.value.artwork);
+      if (!tracks.has(t.id)) tracks.set(t.id, t);
+      ids.push(t.id);
+    }
+  }
+  suggestions.set({ ids, state: ids.length ? 'ready' : 'error' });
+}
+
+/* ── shared playlist via link ──────────────────────────────────────── */
+const shareOffer = store(null);
+function checkShareHash() {
+  const h = location.hash;
+  if (!h.startsWith('#pl=')) { if (shareOffer.get()) shareOffer.set(null); return; }
+  if (shareOffer.get()) return;
+  try {
+    const j = JSON.parse(b64u.dec(h.slice(4)));
+    const ids = (Array.isArray(j.ids) ? j.ids : []).filter(x => typeof x === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(x)).slice(0, 100);
+    if (ids.length) shareOffer.set({ name: sanitizeName(j.name) || 'Shared playlist', ids, busy: false });
+  } catch {}
+}
+async function importShared() {
+  const so = shareOffer.get();
+  if (!so || so.busy) return;
+  shareOffer.set({ ...so, busy: true });
+  const added = [];
+  for (const vid of so.ids) {
+    const r = await fetchOEmbed(vid);
+    const t = r.ok ? makeYT(vid, r.value.title, r.value.artist, r.value.artwork)
+                   : makeYT(vid, 'YouTube video', 'Shared link', `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`);
+    if (!tracks.has(t.id)) tracks.set(t.id, t);
+    added.push(t.id);
+  }
+  const pl = createPlaylist(so.name, added);
+  shareOffer.set(null);
+  history.replaceState(null, '', location.pathname + '#/library');
+  ui.update(u => ({ ...u, route: 'library', openPlaylist: pl.id }));
+  toast(`Imported “${pl.name}” — ${added.length} track${added.length === 1 ? '' : 's'}`);
+}
+function sharePlaylist(pl) {
+  const ids = pl.ids.map(trackById).filter(t => t?.source === 'youtube').map(t => t.videoId);
+  if (!ids.length) { toast('Only YouTube tracks can be shared — imports stay on this device.', 'warn'); return; }
+  const link = location.origin + location.pathname + '#pl=' + b64u.enc(JSON.stringify({ name: pl.name, ids }));
+  copyText(link).then(okc => toast(okc ? 'Share link copied — it opens with an import prompt.' : 'Could not copy the link.', okc ? 'ok' : 'warn'));
+}
+
+/* ── toasts ────────────────────────────────────────────────────────── */
+const toastQ = store([]);
+function toast(msg, tone = 'ok') {
+  const id = uid('t');
+  toastQ.set([...toastQ.get(), { id, msg, tone }]);
+  setTimeout(() => toastQ.set(toastQ.get().filter(t => t.id !== id)), 3400);
+}
+
+/* ── ui store + routing ────────────────────────────────────────────── */
+const ui = store({ route: 'home', npOpen: false, queueOpen: false, videoMode: 'video', ytTarget: 'hidden', modal: null, menu: null, tab: 'playlists', openPlaylist: null });
+const ROUTES = ['home', 'library', 'imports', 'sessions'];
+function parseHash() {
+  const h = location.hash;
+  if (h.startsWith('#pl=')) return null;
+  const r = h.replace(/^#\/?/, '');
+  return ROUTES.includes(r) ? r : 'home';
+}
+
+/* ── YouTube frame choreography (mounted once, moved by transform) ─── */
+function chipRect() {
+  const w = 192, hh = 108;
+  return { left: innerWidth - w - 20, top: innerHeight - 76 - 20 - hh, width: w, height: hh };
+}
+function slotRect(name) {
+  const el = document.querySelector(`[data-yt-slot="${name}"]`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+}
+function positionYtHost() {
+  const host = document.getElementById('yt-host');
+  const target = ui.get().ytTarget;
+  if (target === 'hidden') { host.style.display = 'none'; return; }
+  const r = target === 'bar' ? slotRect('bar') : target === 'stage' ? slotRect('stage') : chipRect();
+  if (!r) { host.style.display = 'none'; return; }
+  host.style.display = 'block';
+  host.style.left = r.left + 'px'; host.style.top = r.top + 'px';
+  host.style.width = r.width + 'px'; host.style.height = r.height + 'px';
+}
+
+/* ── icons ─────────────────────────────────────────────────────────── */
+const ICONS = {
+  play: { f: 1, d: ['M8 5.1v13.8L19 12Z'] },
+  pause: { f: 1, d: ['M7.2 5h3.4v14H7.2Z', 'M13.4 5h3.4v14h-3.4Z'] },
+  next: { f: 1, d: ['M6 5.3v13.4L15.2 12Z', 'M16.8 5h2.6v14h-2.6Z'] },
+  prev: { f: 1, d: ['M18 5.3v13.4L8.8 12Z', 'M4.6 5h2.6v14H4.6Z'] },
+  shuffle: { d: ['M3 7h3.2L17 17h4', 'M3 17h3.2l2.7-3.1', 'M13.4 9.8 17 7h4', 'M18.1 4.1 21 7l-2.9 2.9', 'M18.1 14.1 21 17l-2.9 2.9'] },
+  repeat: { d: ['M17 3.5 20.5 7 17 10.5', 'M20.5 7H8.2A5.2 5.2 0 0 0 3 12.2v.8', 'M7 20.5 3.5 17 7 13.5', 'M3.5 17h12.3a5.2 5.2 0 0 0 5.2-5.2v-.8'] },
+  repeatone: { d: ['M17 3.5 20.5 7 17 10.5', 'M20.5 7H8.2A5.2 5.2 0 0 0 3 12.2v.8', 'M7 20.5 3.5 17 7 13.5', 'M3.5 17h12.3a5.2 5.2 0 0 0 5.2-5.2v-.8', 'M11.4 10.8l1.8-1.1v5'] },
+  heart: { d: ['M12 20.2C8.9 18.1 3.4 14.2 3.4 9.6a4.6 4.6 0 0 1 8.6-2.3 4.6 4.6 0 0 1 8.6 2.3c0 4.6-5.5 8.5-8.6 10.6Z'] },
+  plus: { d: ['M12 5.5v13', 'M5.5 12h13'] },
+  close: { d: ['M6.5 6.5l11 11', 'M17.5 6.5l-11 11'] },
+  chevdown: { d: ['M6.5 9.5 12 15l5.5-5.5'] },
+  dots: { f: 1, d: ['M4.6 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z', 'M10.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z', 'M16.4 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z'] },
+  queue: { d: ['M4 6.5h16', 'M4 12h16', 'M4 17.5h8', 'M17.5 14.5v6', 'M14.5 17.5h6'] },
+  device: { d: ['M4 5.5h16V16H4Z', 'M9 20h6', 'M12 16v4'] },
+  phone: { d: ['M8.5 3.5h7a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z', 'M11 18h2'] },
+  volume: { f: 1, d: ['M4 9.5v5h3.2L12 19V5L7.2 9.5Z'], extra: ['M15.5 9.2a4.2 4.2 0 0 1 0 5.6', 'M18 7a7.5 7.5 0 0 1 0 10'] },
+  mute: { f: 1, d: ['M4 9.5v5h3.2L12 19V5L7.2 9.5Z'], extra: ['M15.5 9.5l5 5', 'M20.5 9.5l-5 5'] },
+  wifioff: { d: ['M3 3l18 18', 'M9.4 15.6a4 4 0 0 1 5.2 0', 'M6 12.4a8.5 8.5 0 0 1 3-1.9', 'M18 12.4a8.5 8.5 0 0 0-2.4-1.6', 'M12 19h.01'] },
+  check: { d: ['M5 12.8 9.6 17.4 19 7.6'] },
+  alert: { d: ['M12 3.5 21.5 20h-19Z', 'M12 10v4.2', 'M12 17.3h.01'] },
+  up: { d: ['M12 18.5v-13', 'M6.5 11 12 5.5 17.5 11'] },
+  down: { d: ['M12 5.5v13', 'M6.5 13 12 18.5 17.5 13'] },
+  trash: { d: ['M4.5 7h15', 'M9.5 7V4.8h5V7', 'M6.5 7l.9 12.2h9.2L17.5 7', 'M10.2 10.5v5.5', 'M13.8 10.5v5.5'] },
+  upload: { d: ['M12 15.5V4.5', 'M7.5 9 12 4.5 16.5 9', 'M4.5 19.5h15'] },
+  link: { d: ['M9.5 14.5a4.2 4.2 0 0 0 6 0l3.2-3.2a4.24 4.24 0 0 0-6-6l-1.4 1.4', 'M14.5 9.5a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.24 4.24 0 0 0 6 6l1.4-1.4'] },
+  note: { d: ['M9.5 17.5V5.8L19 4v11.4', 'M9.5 17.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0Z', 'M19 15.4a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0Z'] },
+  video: { d: ['M3.5 7.2a1.7 1.7 0 0 1 1.7-1.7h8.6a1.7 1.7 0 0 1 1.7 1.7v9.6a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z', 'M15.5 10.2l5-2.9v9.4l-5-2.9'] },
+  swap: { d: ['M6.5 3.5 3 7l3.5 3.5', 'M3 7h14', 'M17.5 13.5 21 17l-3.5 3.5', 'M21 17H7'] },
+  info: { d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 11v5', 'M12 7.6h.01'] },
+  home: { d: ['M4 10.8 12 4l8 6.8', 'M6 9.5V20h12V9.5'] },
+  library: { d: ['M4.5 4.5v15', 'M9.5 4.5v15', 'M13.5 5.8l4.9 13.4'] },
+  clock: { d: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 7.5V12l3 2'] },
+  expand: { d: ['M9 4.5H4.5V9', 'M15 4.5h4.5V9', 'M9 19.5H4.5V15', 'M15 19.5h4.5V15'] }
+};
+function Icon({ name, size = 20 }) {
+  const ic = ICONS[name];
+  if (!ic) return null;
+  return html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"
+    fill=${ic.f ? 'currentColor' : 'none'} stroke=${ic.f ? 'none' : 'currentColor'}
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    ${(ic.d || []).map(d => h('path', { d }))}
+    ${(ic.extra || []).map(d => h('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round' }))}
+  </svg>`;
+}
+
+/* ── shared small components ───────────────────────────────────────── */
+function Scrubber({ pos, dur, onSeek, cls = '', label = 'Seek' }) {
+  const ref = useRef();
+  const [drag, setDrag] = useState(null);
+  const v = drag ?? pos;
+  const p = dur ? clamp(v / dur, 0, 1) : 0;
+  const at = e => { const r = ref.current.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * dur; };
+  return html`<div ref=${ref} class=${'scrub ' + cls + (drag != null ? ' drag' : '')} role="slider" tabindex="0" aria-label=${label}
+    aria-valuemin="0" aria-valuemax=${Math.round(dur / 1000)} aria-valuenow=${Math.round(v / 1000)}
+    onPointerDown=${e => { if (!dur) return; e.currentTarget.setPointerCapture(e.pointerId); setDrag(at(e)); }}
+    onPointerMove=${e => { if (drag != null) setDrag(at(e)); }}
+    onPointerUp=${() => { if (drag != null) { onSeek(drag); setDrag(null); } }}
+    onKeyDown=${e => {
+      if (!dur) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); onSeek(clamp(pos + 5000, 0, dur)); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); onSeek(clamp(pos - 5000, 0, dur)); }
+    }}>
+    <div class="scrub-line"><div class="scrub-fill" style=${'width:' + p * 100 + '%'}></div></div>
+    <div class="scrub-thumb" style=${'left:' + p * 100 + '%'}></div>
+  </div>`;
+}
+function Vol() {
+  const p = useStore(P);
+  return html`<input class="vol hide-sm" type="range" min="0" max="1" step="0.01" value=${p.muted ? 0 : p.volume}
+    aria-label="Volume" onInput=${e => dispatch({ type: 'SET_VOLUME', v: +e.target.value })}/>`;
+}
+function openMenu(e, trackId, extra = {}) {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.stopPropagation();
+  ui.update(u => ({ ...u, menu: { key: uid('m'), trackId, x: r.left, y: r.bottom + 6, ...extra } }));
+}
+function TrackListRow({ t, onPlay, chip }) {
+  const d = useStore(data);
+  const missing = t.source === 'local' && !blobs.has(t.fileId);
+  return html`<div class="lrow ${missing ? 'dim' : ''}">
+    <button class="lart" aria-label=${'Play ' + t.title} disabled=${missing} onClick=${onPlay}>
+      <img src=${t.artwork || coverFor(t)} alt=""/><span class="lart-play"><${Icon} name="play" size=${14}/></span>
+    </button>
+    <div class="lmeta"><div class="t1">${t.title}</div><div class="t2">${t.artist}</div></div>
+    ${chip}
+    <span class="ltime mono">${t.durationMs ? fmt(t.durationMs) : '—'}</span>
+    <button class=${'icon-btn sm ' + (d.likes.includes(t.id) ? 'liked' : '')} aria-label=${d.likes.includes(t.id) ? 'Unlike' : 'Like'}
+      aria-pressed=${d.likes.includes(t.id)} onClick=${() => toggleLike(t.id)}><${Icon} name="heart" size=${16}/></button>
+    <button class="icon-btn sm" aria-label="More options" onClick=${e => openMenu(e, t.id)}><${Icon} name="dots" size=${16}/></button>
+  </div>`;
+}
+function TrackCard({ t, onPlay }) {
+  return html`<div class="card">
+    <div class="card-art">
+      <img src=${t.artwork || coverFor(t)} loading="lazy" alt="" onLoad=${e => e.target.classList.add('on')}/>
+      <button class="card-play" aria-label=${'Play ' + t.title} onClick=${onPlay}><${Icon} name="play" size=${17}/></button>
+      <button class="card-menu" aria-label="More options" onClick=${e => openMenu(e, t.id)}><${Icon} name="dots" size=${15}/></button>
+    </div>
+    <div class="card-t">${t.title}</div>
+    <div class="card-a">${t.artist}</div>
+  </div>`;
+}
+function EmptyState({ icon, title, sub, action }) {
+  return html`<div class="empty">
+    <div class="ring"><${Icon} name=${icon} size=${26}/></div>
+    <h3>${title}</h3><p>${sub}</p>${action}
+  </div>`;
+}
+function ErrorView({ message, onRetry, retryLabel = 'Try again' }) {
+  return html`<div class="err-view">
+    <div class="ring" style=${'width:64px;height:64px;border:1px solid var(--line2);border-radius:50%;display:grid;place-items:center;color:var(--danger)'}><${Icon} name="alert" size=${24}/></div>
+    <p>${message}</p>
+    ${onRetry && html`<button class="btn" onClick=${onRetry}>${retryLabel}</button>`}
+  </div>`;
+}
+class Boundary extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    return this.state.error
+      ? html`<${ErrorView} message="This view crashed. The rest of the app is still running." onRetry=${() => this.setState({ error: null })}/>`
+      : this.props.children;
+  }
+}
+
+/* ── top bar + rail ────────────────────────────────────────────────── */
+function TopBar() {
+  const n = useStore(net);
+  const u = useStore(ui);
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!n.syncedAt) return;
+    const t = setTimeout(() => force(x => x + 1), 2600);
+    return () => clearTimeout(t);
+  }, [n.syncedAt, n.pending]);
+  return html`<header class="topbar">
+    <a class="brand" href="#/home"><span class="brand-dot"/>velos</a>
+    <div class="top-right">
+      ${n.pending > 0
+        ? html`<span class="chip accent"><span class="pulse-dot"/>${n.pending} change${n.pending > 1 ? 's' : ''} queued</span>`
+        : n.syncedAt && Date.now() - n.syncedAt < 2600
+          ? html`<span class="chip ok"><${Icon} name="check" size=${12}/> synced</span>` : null}
+      ${!n.online && html`<span class="chip warn"><${Icon} name="wifioff" size=${12}/> offline</span>`}
+      <button class="icon-btn" aria-label="About, shortcuts and your data" onClick=${() => ui.update(x => ({ ...x, modal: 'about' }))}><${Icon} name="info"/></button>
+    </div>
+  </header>`;
+}
+const NAV = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['imports', 'Imports', 'upload'], ['sessions', 'Sessions', 'swap']];
+function Rail() {
+  const u = useStore(ui);
+  const s = syncS.get();
+  return html`<nav class="rail" aria-label="Primary">
+    ${NAV.map(([id, label, icon]) => html`<a key=${id} href=${'#/' + id} class=${u.route === id ? 'active' : ''}><${Icon} name=${icon} size=${18}/> ${label}</a>`)}
+    <div class="spacer"></div>
+    <div class="rail-stat">session ${s.session ? 'λ' + s.session.clock : 'idle'}<br/>local · no cloud</div>
+  </nav>`;
+}
+
+/* ── home ──────────────────────────────────────────────────────────── */
+function Home() {
+  const d = useStore(data);
+  const sugg = useStore(suggestions);
+  const share = useStore(shareOffer);
+  const [link, setLink] = useState('');
+  const [hint, setHint] = useState('');
+  const [prev, setPrev] = useState(null);
+  useEffect(() => { if (sugg.state === 'idle') loadSuggestions(); }, []);
+  useEffect(() => {
+    if (!link.trim()) { setPrev(null); setHint(''); return; }
+    const r = parseVideoId(link);
+    if (!r.ok) { setPrev(null); setHint(''); return; }
+    setHint('');
+    let live = true;
+    const t0 = setTimeout(async () => {
+      const meta = await fetchOEmbed(r.value);
+      if (!live) return;
+      if (meta.ok) setPrev({ videoId: r.value, ...meta.value });
+      else { setPrev(null); setHint(meta.error); }
+    }, 300);
+    return () => { live = false; clearTimeout(t0); };
+  }, [link]);
+  const submit = () => {
+    const r = parseVideoId(link);
+    if (!r.ok) { setHint(r.error); return; }
+    if (!prev) { setHint('Resolving metadata…'); return; }
+    addTrack(makeYT(prev.videoId, prev.title, prev.artist, prev.artwork));
+    toast(`Added “${prev.title}” to your library`);
+    setLink(''); setPrev(null);
+  };
+  const recent = d.recent.map(trackById).filter(Boolean);
+  const imports = d.order.map(trackById).filter(t => t && t.source === 'local');
+  const suggTracks = sugg.ids.map(trackById).filter(Boolean);
+  return html`<div class="page">
+    <div class="hero">
+      <p class="eyebrow">Local-first music</p>
+      <h1>Your library runs here.<br/>The stream visits.</h1>
+      <p>Play from YouTube while you are connected — the player stays visible, per YouTube's terms. Import your own files for the offline tier: they play anywhere, even with the network off, with system media controls.</p>
+      <div class="addbar">
+        <input class="input" placeholder="Paste a YouTube link or video ID…" value=${link}
+          onInput=${e => setLink(e.target.value)} onKeyDown=${e => e.key === 'Enter' && submit()} aria-label="Add a YouTube track"/>
+        <button class="btn primary" onClick=${submit}>Add</button>
+        <a class="btn" href="#/imports"><${Icon} name="upload" size=${15}/> Import files</a>
+      </div>
+      <p class="field-err">${hint}</p>
+      ${prev && html`<div class="preview-row">
+        <img src=${prev.artwork} alt=""/>
+        <div class="grow"><div class="t1">${prev.title}</div><div class="t2">${prev.artist}</div></div>
+        ${tracks.has('yt:' + prev.videoId)
+          ? html`<button class="btn sm" onClick=${() => playTrack(tracks.get('yt:' + prev.videoId), sugg.ids)}>Play</button>`
+          : html`<button class="btn sm primary" onClick=${submit}>Add to library</button>`}
+      </div>`}
+    </div>
+
+    ${share && html`<div class="preview-row" style=${'margin-top:26px;border-color:rgba(226,166,59,.4)'}>
+      <div class="ring" style=${'width:44px;height:44px;border:1px solid var(--line2);border-radius:8px;display:grid;place-items:center;color:var(--accent)'}><${Icon} name="link" size=${18}/></div>
+      <div class="grow"><div class="t1">${share.name}</div><div class="t2">${share.ids.length} YouTube tracks · shared playlist</div></div>
+      <button class="btn sm primary" disabled=${share.busy} onClick=${importShared}>${share.busy ? 'Importing…' : 'Import'}</button>
+      <button class="icon-btn sm" aria-label="Dismiss" onClick=${() => shareOffer.set(null)}><${Icon} name="close" size=${15}/></button>
+    </div>`}
+
+    ${sugg.state !== 'error' && html`<div class="section-h"><span class="eyebrow">Starter shelf</span><span class="n">public uploads · embedding allowed</span></div>`}
+    ${sugg.state === 'loading' && html`<div class="row">${[0, 1, 2, 3].map(i => html`<div key=${i}><div class="skel skel-card"></div><div class="skel skel-line" style=${'width:120px'}></div></div>`)}</div>`}
+    ${sugg.state === 'ready' && html`<div class="row">${suggTracks.map(t => html`<${TrackCard} key=${t.id} t=${t} onPlay=${() => playTrack(t, sugg.ids)}/>`)}
+      <div class="card" style=${'display:flex;align-items:center'}><div style=${'color:var(--tx3);font-size:13px;line-height:1.7'}>Paste any link above to add it here.<br/>Search arrives with the proxied Data API in the full build.</div></div>
+    </div>`}
+    ${sugg.state === 'error' && html`<${ErrorView} message="Could not reach YouTube for the starter shelf." onRetry=${loadSuggestions} retryLabel="Retry"/>`}
+
+    ${recent.length > 0 && html`<div>
+      <div class="section-h"><span class="eyebrow">Continue listening</span><span class="n">${recent.length}</span></div>
+      <div class="row">${recent.map(t => html`<${TrackCard} key=${t.id} t=${t} onPlay=${() => playTrack(t, d.recent)}/>`)}<//>`}
+    ${imports.length > 0 && html`<div>
+      <div class="section-h"><span class="eyebrow">Your imports</span><span class="chip accent sm">offline ready</span></div>
+      <div class="row">${imports.map(t => html`<${TrackCard} key=${t.id} t=${t} onPlay=${() => playTrack(t, imports.map(x => x.id))}/>`)}<//>`}
+
+    <p class="foot-note"><${Icon} name="info" size=${15}/> YouTube content always plays in a visible frame — that is the little live picture in the player bar. Background audio and downloads are off the table by YouTube's terms; imports are velos's only offline tier. <button onClick=${() => ui.update(u => ({ ...u, modal: 'about' }))}>Read the details</button></p>
+  </div>`;
+}
+
+/* ── library ───────────────────────────────────────────────────────── */
+function Library() {
+  const d = useStore(data);
+  const u = useStore(ui);
+  const [name, setName] = useState('');
+  const today = new Date().toDateString();
+  const st = d.stats.day === today ? d.stats : { plays: 0, ms: 0 };
+  const open = u.openPlaylist ? d.playlists.find(p => p.id === u.openPlaylist) : null;
+  const create = () => {
+    const n = sanitizeName(name);
+    if (!n) return;
+    createPlaylist(n); setName('');
+    toast('Playlist created');
+  };
+  if (open) {
+    const rows = open.ids.map(trackById).filter(Boolean);
+    return html`<div class="page">
+      <button class="backlink" onClick=${() => ui.update(x => ({ ...x, openPlaylist: null }))}><${Icon} name="chevdown" size=${14} style="transform:rotate(90deg)"/> All playlists</button>
+      <div class="page-h">
+        <p class="eyebrow">Playlist</p>
+        <h2>${open.name}</h2>
+        <p class="stat-line">${open.ids.length} track${open.ids.length === 1 ? '' : 's'}</p>
+      </div>
+      ${rows.length
+        ? html`<div class="list-rows">${rows.map(t => html`<${TrackListRow} key=${t.id} t=${t}
+            onPlay=${() => playTrack(t, open.ids)}
+            chip=${html`<button class="mini-btn" aria-label="Remove from playlist" onClick=${() => removeFromPlaylist(open.id, t.id)}><${Icon} name="close" size=${13}/></button>`}/>`)}
+          </div>`
+        : html`<${EmptyState} icon="note" title="Empty playlist" sub="Hover any track elsewhere and use the ⋯ menu to add it here."/>`}
+    </div>`;
+  }
+  const tabs = [['playlists', 'Playlists', d.playlists.length], ['liked', 'Liked', d.likes.length], ['recent', 'Recent', d.recent.length]];
+  return html`<div class="page">
+    <div class="page-h">
+      <p class="eyebrow">Library</p>
+      <h2>Library</h2>
+      <p class="stat-line">${st.plays} plays · ${Math.round(st.ms / 60000)} min today</p>
+    </div>
+    <div class="tabs" role="tablist">
+      ${tabs.map(([id, label, n]) => html`<button key=${id} role="tab" aria-selected=${u.tab === id} class=${'tab' + (u.tab === id ? ' active' : '')} onClick=${() => ui.update(x => ({ ...x, tab: id }))}>${label}<span class="n">${n}</span></button>`)}
+    </div>
+    ${u.tab === 'playlists' && html`<div>
+      <div class="create-row">
+        <input class="input" placeholder="New playlist name" value=${name} maxLength="80"
+          onInput=${e => setName(e.target.value)} onKeyDown=${e => e.key === 'Enter' && create()}/>
+        <button class="btn primary" disabled=${!sanitizeName(name)} onClick=${create}>Create</button>
+      </div>
+      ${d.playlists.length ? html`<div class="list-rows">${d.playlists.map(pl => html`<div class="plrow" key=${pl.id}>
+          <button class="plbox" aria-label=${'Play ' + pl.name} onClick=${() => playRow(pl.ids)}><${Icon} name="play" size=${15}/></button>
+          <div class="lmeta">
+            <button class="t1" style=${'text-align:left'} onClick=${() => ui.update(x => ({ ...x, openPlaylist: pl.id }))}>${pl.name}</button>
+            <div class="t2">${pl.ids.length} track${pl.ids.length === 1 ? '' : 's'}</div>
+          </div>
+          <button class="icon-btn sm" aria-label="Copy share link" onClick=${() => sharePlaylist(pl)}><${Icon} name="link" size=${16}/></button>
+          <button class="icon-btn sm" aria-label="Delete playlist" onClick=${() => { deletePlaylist(pl.id); toast('Playlist deleted'); }}><${Icon} name="trash" size=${16}/></button>
+        </div>`)}</div>`
+        : html`<${EmptyState} icon="queue" title="No playlists yet" sub="Create one above, or use the ⋯ menu on any track to start one."/>}`}
+    </div>`}
+    ${u.tab === 'liked' && (d.likes.length
+      ? html`<div class="list-rows">${d.likes.map(trackById).filter(Boolean).map(t => html`<${TrackListRow} key=${t.id} t=${t} onPlay=${() => playTrack(t, d.likes)}/>`)}<//>`
+      : html`<${EmptyState} icon="heart" title="No likes yet" sub="Tap the heart on any track. Likes apply instantly and reconcile when the connection returns."/>`)}
+    ${u.tab === 'recent' && (d.recent.length
+      ? html`<div class="list-rows">${d.recent.map(trackById).filter(Boolean).map(t => html`<${TrackListRow} key=${t.id} t=${t} onPlay=${() => playTrack(t, d.recent)}/>`)}<//>`
+      : html`<${EmptyState} icon="clock" title="Nothing played yet" sub="Your listening history shows up here, newest first."/>`)}
+  </div>`;
+}
+
+/* ── imports (the offline tier) ────────────────────────────────────── */
+function Imports() {
+  const d = useStore(data);
+  const [over, setOver] = useState(false);
+  const fileRef = useRef();
+  const importFiles = files => {
+    const audio = [...files].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|flac|wav|ogg|opus|webm)$/i.test(f.name));
+    if (!audio.length) { toast('No audio files found in that selection.', 'warn'); return; }
+    let restored = 0;
+    for (const f of audio) {
+      const t = makeLocal(f);
+      const existing = tracks.get(t.id);
+      if (existing && blobs.has(existing.fileId)) URL.revokeObjectURL(blobs.get(existing.fileId));
+      const url = URL.createObjectURL(f);
+      blobs.set(t.fileId, url);
+      if (existing) { existing.durationMs = existing.durationMs || 0; restored++; }
+      addTrack(t);
+    }
+    toast(restored ? `Relinked ${restored} previously imported file${restored === 1 ? '' : 's'}.` : `Imported ${audio.length} file${audio.length === 1 ? '' : 's'} — they play offline.`);
+  };
+  const rows = d.order.map(trackById).filter(t => t && t.source === 'local');
+  return html`<div class="page">
+    <div class="page-h">
+      <p class="eyebrow">Imports</p>
+      <h2>Your files</h2>
+      <p class="sub">Imports are velos's offline tier — stored on this device only, playable with no network, with lock-screen controls. Nothing is uploaded anywhere.</p>
+    </div>
+    <div class=${'drop' + (over ? ' over' : '')} style=${'margin-top:24px'}
+      onDragOver=${e => { e.preventDefault(); setOver(true); }}
+      onDragLeave=${() => setOver(false)}
+      onDrop=${e => { e.preventDefault(); setOver(false); importFiles(e.dataTransfer.files); }}>
+      <div class="ring"><${Icon} name="upload" size=${24}/></div>
+      <h3>Drop audio files here</h3>
+      <p>MP3, FLAC, WAV, OGG, M4A… they never leave this device.</p>
+      <button class="btn primary" onClick=${() => fileRef.current.click()}>Browse files</button>
+      <input ref=${fileRef} type="file" accept="audio/*" multiple style=${'display:none'}
+        onChange=${e => { importFiles(e.target.files); e.target.value = ''; }}/>
+    </div>
+    ${rows.length
+      ? html`<div class="list-rows" style=${'margin-top:22px'}>
+          ${rows.map(t => {
+            const missing = !blobs.has(t.fileId);
+            return html`<${TrackListRow} key=${t.id} t=${t}
+              onPlay=${() => playTrack(t, rows.map(x => x.id))}
+              chip=${missing
+                ? html`<span class="chip warn sm"><${Icon} name="alert" size=${11}/> relink needed</span>`
+                : html`<span class="chip accent sm"><${Icon} name="check" size=${11}/> offline ready</span>`}
+              extra=${html`<button class="mini-btn" aria-label="Remove import" onClick=${() => { removeTrackEverywhere(t.id); toast('Import removed'); }}><${Icon} name="trash" size=${13}/></button>`}/>`;
+          })}
+        </div>`
+      : html`<p class="foot-note"><${Icon} name="info" size=${15}/> Files live as in-memory references plus a small metadata record. After a reload, re-drop the same files and velos relinks them by name and size — no duplication.</p>`}
+  </div>`;
+}
+
+/* ── sessions (multi-device sync, live) ────────────────────────────── */
+function DeviceCard({ isLocal, dev }) {
+  const p = useStore(P);
+  const s = useStore(syncS);
+  const session = s.session;
+  const auth = session && session.deviceId === (isLocal ? LOCAL_ID : dev.id);
+  const remoteControlled = isLocal && session && session.deviceId !== LOCAL_ID;
+  const trackId = isLocal ? (remoteControlled ? session.trackId : p.trackId) : dev.trackId;
+  const t = trackId ? trackById(trackId) : null;
+  const pos = isLocal ? (remoteControlled ? session.positionMs : p.positionMs) : dev.positionMs;
+  const dur = (t && (t.durationMs || dev.durationMs)) || 0;
+  return html`<div class=${'dev-card' + (auth ? ' auth' : '')}>
+    <div class="dev-head">
+      <span style=${'color:var(--tx3)'}><${Icon} name=${isLocal ? 'device' : 'phone'} size=${18}/></span>
+      <span class="dev-name">${isLocal ? localDevice.name : dev.name} <span class="dim">· ${isLocal ? LOCAL_ID : dev.id}</span></span>
+      ${auth ? html`<span class="chip accent sm"><span class="pulse-dot"/> controlling</span>`
+        : html`<span class="chip sm">${isLocal ? (remoteControlled ? 'following' : 'idle') : (dev.linked ? 'following' : 'offline')}</span>`}
+    </div>
+    <div class="dev-track">
+      <div class="t1">${t ? t.title : 'Nothing in session'}</div>
+      <div class="t2">${t ? t.artist : 'Play something or transfer a session here.'}</div>
+    </div>
+    <div class="meter"><i style=${'width:' + (dur ? clamp(pos / dur, 0, 1) * 100 : 0) + '%'}></i></div>
+    <div class="dev-time mono">${fmt(pos)} / ${fmt(dur)}</div>
+    <div class="dev-actions">
+      ${!isLocal && html`
+        <button class="icon-btn sm" aria-label=${dev.isPlaying ? 'Pause on device' : 'Play on device'} disabled=${!dev.trackId} onClick=${() => simToggle(dev)}><${Icon} name=${dev.isPlaying ? 'pause' : 'play'} size=${15}/></button>
+        <button class="btn sm ${auth ? '' : 'primary'}" disabled=${auth} onClick=${() => simTransfer(dev)}>Play here</button>
+        <button class="btn sm" onClick=${() => simLink(dev)}>${dev.linked ? 'Suspend link' : 'Reconnect'}</button>
+        <button class="icon-btn sm" aria-label="Remove device" onClick=${() => simRemove(dev)}><${Icon} name="close" size=${14}/></button>`}
+      ${isLocal && (remoteControlled
+        ? html`<button class="btn sm primary" onClick=${transferToLocal}><${Icon} name="swap" size=${14}/> Take playback back</button>`
+        : html`<span class="dev-note" style=${'margin:0'}>Controls live in the player bar below.</span>`)}
+    </div>
+    ${!isLocal && !dev.linked && html`<p class="dev-note">Link suspended — this device drifts locally and re-reads the authoritative session on reconnect.</p>`}
+  </div>`;
+}
+function Sessions() {
+  const s = useStore(syncS);
+  return html`<div class="page">
+    <div class="page-h">
+      <p class="eyebrow">Multi-device sync</p>
+      <h2>One session, every device</h2>
+      <p class="sub">Each device publishes <span class="inline-pkt">{ trackId, positionMs, isPlaying, deviceId, clock }</span> to a shared channel; conflicts resolve last-write-wins on a monotonic clock. The full build carries these packets over Supabase Realtime — this build runs the same reducer in-tab, so you can watch the protocol work. Transfers pause the origin; reconnects re-read the authoritative session.</p>
+    </div>
+    <div class="sess-actions">
+      <button class="btn primary" onClick=${addSimDevice}><${Icon} name="phone" size=${15}/> Add demo device</button>
+      <span class="chip">local-first · no server involved</span>
+    </div>
+    <div class="dev-grid">
+      <${DeviceCard} isLocal=${true}/>
+      ${s.devices.map(d => html`<${DeviceCard} key=${d.id} dev=${d}/>`)}
+    </div>
+    <div class="log-wrap">
+      <div class="log-h"><span class="eyebrow">Packet log</span><span class="mono">${s.session ? 'authoritative: ' + deviceName(s.session.deviceId) + ' · λ' + s.session.clock : 'no session yet'}</span></div>
+      <div class="log">
+        ${s.log.length ? s.log.map(l => html`<div class="log-line" key=${l.id}>
+          <span class="lt">${fmtClock(l.ts)}</span>
+          <span>${l.dir === 'up' ? '↑' : '↓'}</span>
+          <span>${l.dev}</span>
+          <span class="lr">${l.reason}</span>
+          <span style=${'overflow:hidden;text-overflow:ellipsis'}>${l.track}</span>
+          <span>${fmt(l.positionMs)} ${l.isPlaying ? '▸' : '∥'}</span>
+          <span class="lc">λ${l.clock}</span>
+        </div>`) : html`<div class="dim">Play a track or add a demo device — packets will land here with their lamport clocks.</div>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ── player bar ────────────────────────────────────────────────────── */
+function PlayerBar() {
+  const p = useStore(P);
+  const u = useStore(ui);
+  const t = trackById(p.trackId);
+  useEffect(() => { document.title = t ? `${t.title} — velos` : 'velos — local-first music player'; }, [t?.id]);
+  const dur = p.durationMs || t?.durationMs || 0;
+  const openNP = () => ui.update(x => ({ ...x, npOpen: true, videoMode: 'video' }));
+  const onPlay = () => {
+    if (!t) return;
+    if (p.remote) { transferToLocal(); return; }
+    dispatch({ type: 'TOGGLE' });
+  };
+  return html`<footer class="pbar">
+    <div class="pbar-art" role="button" tabindex="0" aria-label="Open now playing"
+      onClick=${openNP} onKeyDown=${e => e.key === 'Enter' && openNP()} data-yt-slot="bar">
+      ${t ? html`<img class="fillimg" style=${'width:100%;height:100%;object-fit:cover'} src=${t.artwork || coverFor(t)} alt=""/>
+        ${t.source === 'youtube' && u.ytTarget === 'bar' && p.status === 'loading' && html`<span class="art-load"/>`}` 
+        : html`<span class="art-ph"><${Icon} name="note" size=${18}/></span>`}
+    </div>
+    <div class="pbar-meta">
+      ${p.status === 'error'
+        ? html`<span class="pbar-err"><${Icon} name="alert" size=${14}/> ${p.error}</span>`
+        : html`<div>
+            <div class="t1">${t ? t.title : 'Nothing playing'}</div>
+            <div class="t2">${p.remote ? html`<span class="chip accent sm">on ${deviceName(p.remote.deviceId)}</span>` : (t ? t.artist : 'Pick a track to start')}</div>
+          </div>`}
+    </div>
+    <span class="pbar-time mono hide-sm">${fmt(p.positionMs)} <span class="dim">/ ${fmt(dur)}</span></span>
+    <div class="transport">
+      ${!p.remote && html`<button class=${'icon-btn hide-sm' + (p.shuffle ? ' on' : '')} aria-label="Shuffle" aria-pressed=${p.shuffle} onClick=${() => dispatch({ type: 'SHUFFLE' })}><${Icon} name="shuffle"/></button>`}
+      <button class="icon-btn" aria-label="Previous track" disabled=${!t || !!p.remote} onClick=${() => dispatch({ type: 'PREV' })}><${Icon} name="prev"/></button>
+      <button class="play-btn" aria-label=${p.remote ? 'Take playback back to this device' : p.isPlaying ? 'Pause' : 'Play'} disabled={!t} onClick=${onPlay}>
+        <${Icon} name=${p.remote ? 'swap' : p.isPlaying ? 'pause' : 'play'} size=${p.remote ? 19 : 21}/>
+      </button>
+      <button class="icon-btn" aria-label="Next track" disabled=${!t || !!p.remote} onClick=${() => dispatch({ type: 'NEXT' })}><${Icon} name="next"/></button>
+      ${!p.remote && html`<button class=${'icon-btn hide-sm' + (p.repeat !== 'off' ? ' on' : '')} aria-label=${'Repeat: ' + p.repeat} style=${'position:relative'} onClick=${() => dispatch({ type: 'SET_REPEAT' })}>
+        <${Icon} name=${p.repeat === 'one' ? 'repeatone' : 'repeat'} size=${p.repeat === 'one' ? 18 : 20}/>
+        ${p.repeat === 'all' && html`<span class="mini-dot"/>`}
+      </button>`}
+    </div>
+    <div class="pbar-right">
+      <${Vol}/>
+      <button class="icon-btn" aria-label="Open queue" onClick=${() => ui.update(x => ({ ...x, npOpen: true, queueOpen: true }))}><${Icon} name="queue"/></button>
+      <button class="icon-btn" aria-label="Expand player" onClick=${openNP}><${Icon} name="expand"/></button>
+    </div>
+    <div class="pbar-scrub">
+      <${Scrubber} cls="bar" pos=${p.positionMs} dur=${dur} label="Seek"
+        onSeek=${ms => !p.remote && dispatch({ type: 'SEEK', positionMs: ms })}/>
+    </div>
+  </footer>`;
+}
+
+/* ── now playing + queue drawer ────────────────────────────────────── */
+function QueueDrawer() {
+  const p = useStore(P);
+  const u = useStore(ui);
+  const items = p.order.map((qi, pos) => ({ t: trackById(p.queue[qi]), pos, qpos: qi })).filter(x => x.t);
+  return html`<aside class=${'drawer' + (u.queueOpen ? ' open' : '')} aria-label="Queue">
+    <div class="drawer-h">
+      <span class="eyebrow">Queue · ${items.length}</span>
+      <div class="grow"></div>
+      <button class=${'icon-btn sm' + (p.shuffle ? ' on' : '')} aria-label="Shuffle queue" aria-pressed=${p.shuffle} onClick=${() => dispatch({ type: 'SHUFFLE' })}><${Icon} name="shuffle" size=${16}/></button>
+      <button class=${'icon-btn sm' + (p.repeat !== 'off' ? ' on' : '')} aria-label=${'Repeat: ' + p.repeat} onClick=${() => dispatch({ type: 'SET_REPEAT' })}><${Icon} name=${p.repeat === 'one' ? 'repeatone' : 'repeat'} size=${15}/></button>
+      <button class="icon-btn sm" aria-label="Clear queue" onClick=${() => dispatch({ type: 'QUEUE_CLEAR' })}><${Icon} name="trash" size=${15}/></button>
+      <button class="icon-btn sm" aria-label="Close queue" onClick=${() => ui.update(x => ({ ...x, queueOpen: false }))}><${Icon} name="close" size=${15}/></button>
+    </div>
+    <div class="drawer-list">
+      ${items.map(({ t, pos, qpos }) => html`<div key=${t.id + '-' + pos} class=${'qrow' + (pos === p.index ? ' cur' : '')}>
+        <span class="qidx mono">${pos === p.index ? '▸' : pos + 1}</span>
+        <img class="qart" src=${t.artwork || coverFor(t)} alt=""/>
+        <div class="qmeta"><div class="t1">${t.title}</div><div class="t2">${t.artist}</div></div>
+        <div class="qctl">
+          <button class="mini-btn" aria-label="Move up" disabled=${pos === 0} onClick=${() => dispatch({ type: 'QUEUE_MOVE', from: pos, to: pos - 1 })}><${Icon} name="up" size=${13}/></button>
+          <button class="mini-btn" aria-label="Move down" disabled=${pos === items.length - 1} onClick=${() => dispatch({ type: 'QUEUE_MOVE', from: pos, to: pos + 1 })}><${Icon} name="down" size=${13}/></button>
+          <button class="mini-btn" aria-label="Remove from queue" onClick=${() => dispatch({ type: 'QUEUE_REMOVE', qpos })}><${Icon} name="close" size=${13}/></button>
+        </div>
+      </div>`)}
+      ${!items.length && html`<p class="dev-note" style=${'padding:12px'}>Queue is empty. Play anything from Home or Library.</p>`}
+    </div>
+  </aside>`;
+}
+function NowPlaying() {
+  const p = useStore(P);
+  const u = useStore(ui);
+  const d = useStore(data);
+  const closeRef = useRef();
+  useEffect(() => { if (u.npOpen) closeRef.current?.focus(); }, [u.npOpen]);
+  if (!u.npOpen) return null;
+  const t = trackById(p.trackId);
+  const dur = p.durationMs || t?.durationMs || 0;
+  const isYT = t?.source === 'youtube';
+  const showVideo = isYT && !p.remote && u.videoMode === 'video';
+  const close = () => ui.update(x => ({ ...x, npOpen: false, queueOpen: false }));
+  return html`<div class="np" role="dialog" aria-modal="true" aria-label="Now playing">
+    <div class="np-top">
+      <button class="icon-btn" ref=${closeRef} aria-label="Close now playing" onClick=${close}><${Icon} name="chevdown"/></button>
+      <span class="eyebrow np-eyebrow">Now playing</span>
+      <div class="np-top-right">
+        ${isYT && !p.remote && html`<button class="btn sm" onClick=${() => ui.update(x => ({ ...x, videoMode: x.videoMode === 'video' ? 'art' : 'video' }))}><${Icon} name="video" size=${14}/> ${u.videoMode === 'video' ? 'Hide video' : 'Show video'}</button>`}
+        <button class=${'icon-btn' + (u.queueOpen ? ' on' : '')} aria-label="Toggle queue" aria-pressed=${u.queueOpen} onClick=${() => ui.update(x => ({ ...x, queueOpen: !x.queueOpen }))}><${Icon} name="queue"/></button>
+      </div>
+    </div>
+    <div class="np-body">
+      ${!t ? html`<${EmptyState} icon="note" title="Nothing playing" sub="Pick a track from Home or Library."/>`
+        : isYT
+          ? html`<div class="np-stage" data-yt-slot=${showVideo ? 'stage' : undefined}
+              onClick=${isYT && !showVideo && !p.remote ? () => ui.update(x => ({ ...x, videoMode: 'video' })) : undefined}
+              style=${showVideo ? '' : 'cursor:pointer'}>
+              ${(!showVideo || p.remote) && html`<img class="np-poster" src=${t.artwork} alt=""/>
+                ${p.remote && html`<div class="np-remote-tag mono"><span class="pulse-dot"/> playing on ${deviceName(p.remote.deviceId)}</div>`}
+                ${!p.remote && u.videoMode !== 'video' && html`<div class="np-remote-tag mono"><${Icon} name="video" size=${12}/> show video</div>`}`}
+            </div>`
+          : html`<div class="np-stage sq"><img src=${coverFor(t)} alt=""/></div>`}
+      <div class="np-info">
+        <p class="eyebrow">${isYT ? 'YouTube stream' : p.remote ? 'Remote session' : 'Local file · offline ready'}</p>
+        <h2 class="np-title">${t ? t.title : '—'}</h2>
+        <p class="np-artist">${t ? t.artist : ''}</p>
+        <div class="np-scrub-row">
+          <span>${fmt(p.positionMs)}</span>
+          <div class="scrub-wrap" style=${'flex:1'}><${Scrubber} cls="np" pos=${p.positionMs} dur=${dur} label="Seek"
+            onSeek=${ms => !p.remote && dispatch({ type: 'SEEK', positionMs: ms })}/></div>
+          <span>${fmt(dur)}</span>
+        </div>
+        <div class="np-actions">
+          ${!p.remote && html`<button class=${'icon-btn' + (p.shuffle ? ' on' : '')} aria-label="Shuffle" aria-pressed=${p.shuffle} onClick=${() => dispatch({ type: 'SHUFFLE' })}><${Icon} name="shuffle"/></button>`}
+          <button class="icon-btn" aria-label="Previous" disabled=${!t || !!p.remote} onClick=${() => dispatch({ type: 'PREV' })}><${Icon} name="prev" size=${22}/></button>
+          <button class="play-btn big" aria-label=${p.remote ? 'Take playback back' : p.isPlaying ? 'Pause' : 'Play'} disabled={!t}
+            onClick=${() => p.remote ? transferToLocal() : dispatch({ type: 'TOGGLE' })}>
+            <${Icon} name=${p.remote ? 'swap' : p.isPlaying ? 'pause' : 'play'} size=${p.remote ? 24 : 26}/>
+          </button>
+          <button class="icon-btn" aria-label="Next" disabled=${!t || !!p.remote} onClick=${() => dispatch({ type: 'NEXT' })}><${Icon} name="next" size=${22}/></button>
+          ${!p.remote && html`<button class=${'icon-btn' + (p.repeat !== 'off' ? ' on' : '')} aria-label=${'Repeat: ' + p.repeat} style=${'position:relative'} onClick=${() => dispatch({ type: 'SET_REPEAT' })}>
+            <${Icon} name=${p.repeat === 'one' ? 'repeatone' : 'repeat'} size=${p.repeat === 'one' ? 20 : 22}/>
+            ${p.repeat === 'all' && html`<span class="mini-dot"/>`}
+          </button>`}
+          ${t && html`<button class=${'icon-btn' + (d.likes.includes(t.id) ? ' liked' : '')} aria-label=${d.likes.includes(t.id) ? 'Unlike' : 'Like'} aria-pressed=${d.likes.includes(t.id)} onClick=${() => toggleLike(t.id)}><${Icon} name="heart" size=${21}/></button>`}
+        </div>
+        ${p.status === 'error' && html`<div class="np-error"><${Icon} name="alert" size=${15}/> ${p.error}
+          <button class="btn sm" onClick=${() => dispatch({ type: 'LOAD', id: t.id })}>Try again</button></div>`}
+        <p class="np-hint">${isYT
+          ? 'The stream stays visible while it plays — that live frame is required by YouTube\u2019s terms, which is why it glides between the bar and here instead of ever hiding.'
+          : t ? 'Playing from this device. Works with no network, and responds to your system\u2019s media keys and lock screen.' : ''}</p>
+      </div>
+    </div>
+    <${QueueDrawer}/>
+  </div>`;
+}
+
+/* ── context menus ─────────────────────────────────────────────────── */
+function NewPlForm({ onDone }) {
+  const [v, setV] = useState('');
+  const go = () => { const n = sanitizeName(v); if (n) onDone(n); };
+  return html`<div class="menu-input">
+    <input class="input" autoFocus placeholder="Playlist name" value=${v} maxLength="80"
+      onInput=${e => setV(e.target.value)} onKeyDown=${e => e.key === 'Enter' && go()}/>
+    <button class="btn sm primary" disabled=${!sanitizeName(v)} onClick=${go}>Create</button>
+  </div>`;
+}
+function Menus() {
+  const u = useStore(ui);
+  const d = useStore(data);
+  const m = u.menu;
+  const [mode, setMode] = useState('main');
+  if (!m) return null;
+  const t = trackById(m.trackId);
+  if (!t) return null;
+  const close = () => ui.update(x => ({ ...x, menu: null }));
+  const item = (label, icon, fn, cls = '') => html`<button class=${'menu-item ' + cls} onClick=${() => { fn(); close(); }}><${Icon} name=${icon} size=${15}/> ${label}</button>`;
+  const left = clamp(m.x, 10, innerWidth - 246);
+  const top = clamp(m.y, 10, innerHeight - 330);
+  let body;
+  if (mode === 'main') body = html`
+    ${item('Play next', 'queue', () => dispatch({ type: 'QUEUE_NEXT', id: t.id }))}
+    ${item('Add to queue', 'plus', () => dispatch({ type: 'QUEUE_ADD', id: t.id }))}
+    ${item(d.likes.includes(t.id) ? 'Remove from likes' : 'Add to likes', 'heart', () => toggleLike(t.id))}
+    <div class="menu-sep"></div>
+    <button class="menu-item" onClick=${() => setMode('pl')}><${Icon} name="plus" size=${15}/> Add to playlist</button>
+    ${t.source === 'youtube' && item('Copy YouTube link', 'link', () => { copyText('https://youtu.be/' + t.videoId); toast('Link copied'); })}
+    ${m.fromPlaylist && item('Remove from playlist', 'trash', () => removeFromPlaylist(m.fromPlaylist, t.id), 'danger')}`;
+  else if (mode === 'pl') body = html`
+    ${d.playlists.map(pl => html`<button class="menu-item" key=${pl.id} onClick=${() => { addToPlaylist(pl.id, t.id); toast(`Added to “${pl.name}”`); close(); }}><${Icon} name="note" size=${15}/> ${pl.name}</button>`)}
+    <button class="menu-item accent" onClick=${() => setMode('new')}><${Icon} name="plus" size=${15}/> New playlist…</button>
+    <div class="menu-sep"></div>
+    ${item('Back', 'chevdown', () => setMode('main'))}`;
+  else body = html`<${NewPlForm} onDone=${name => { const pl = createPlaylist(name); addToPlaylist(pl.id, t.id); toast(`Added to “${name}”`); close(); }}/>`;
+  return html`<${Fragment} key=${m.key}>
+    <div class="menu-back" onClick=${close}></div>
+    <div class="menu" role="menu" style=${'left:' + left + 'px;top:' + top + 'px'}>${body}</div>
+  <//>`;
+}
+
+/* ── toasts + about modal ──────────────────────────────────────────── */
+function Toasts() {
+  const q = useStore(toastQ);
+  return html`<div class="toasts">
+    ${q.map(t => html`<div key=${t.id} class=${'toast' + (t.tone === 'warn' ? ' warn' : '')}>
+      <span class="ic"><${Icon} name=${t.tone === 'warn' ? 'alert' : 'check'} size=${15}/></span>${t.msg}
+    </div>`)}
+  </div>`;
+}
+function runTests() {
+  const R = [];
+  const t = (name, fn) => { try { fn(); R.push({ name, pass: true }); } catch (e) { R.push({ name, pass: false, detail: String(e?.message || e) }); } };
+  const eq = (a, b) => { if (a !== b) throw new Error(`${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`); };
+  let s = playerReducer(initialPlayer, { type: 'LOAD', id: 'a', queue: ['a', 'b', 'c'], position: 0 });
+  t('LOAD enters loading with queue', () => { eq(s.status, 'loading'); eq(s.index, 0); eq(s.isPlaying, true); });
+  t('LOADED becomes ready', () => { s = playerReducer(s, { type: 'LOADED', durationMs: 100000 }); eq(s.status, 'ready'); eq(s.durationMs, 100000); });
+  t('TICK moves position', () => { s = playerReducer(s, { type: 'TICK', positionMs: 40000 }); eq(s.positionMs, 40000); });
+  t('ENDED auto-advances', () => { s = playerReducer(s, { type: 'ENDED' }); eq(s.trackId, 'b'); });
+  t('PREV near end restarts track', () => { const r = playerReducer({ ...s, positionMs: 99999 }, { type: 'PREV' }); eq(r.trackId, 'b'); eq(r.positionMs, 0); });
+  t('PREV at start goes back', () => { const r = playerReducer({ ...s, positionMs: 0 }, { type: 'PREV' }); eq(r.trackId, 'a'); });
+  t('ENDED at queue end stops (repeat off)', () => { const r = playerReducer({ ...s, index: s.order.length - 1 }, { type: 'ENDED' }); eq(r.isPlaying, false); });
+  t('ENDED wraps with repeat all', () => { const r = playerReducer({ ...s, index: s.order.length - 1, repeat: 'all' }, { type: 'ENDED' }); eq(r.trackId, 'a'); });
+  t('repeat one replays in place', () => { const r = playerReducer(s, { type: 'ENDED' }); eq(r.trackId, 'b'); eq(r.positionMs, 0); eq(r.isPlaying, true); });
+  t('shuffle builds a valid permutation, current first', () => {
+    const r = playerReducer({ ...s, shuffle: false }, { type: 'SHUFFLE' });
+    eq(r.shuffle, true); eq([...r.order].sort((a, b) => a - b).join(), '0,1,2');
+    eq(r.queue[r.order[r.index]], 'b'); eq(r.index, 0);
+  });
+  t('unshuffle restores identity order at current track', () => {
+    const r = playerReducer({ ...s, shuffle: true, order: [1, 0, 2], index: 0 }, { type: 'SHUFFLE' });
+    eq(r.shuffle, false); eq(r.order.join(), '0,1,2'); eq(r.index, 1);
+  });
+  t('QUEUE_NEXT inserts after current', () => {
+    const r = playerReducer(s, { type: 'QUEUE_NEXT', id: 'x' });
+    eq(r.queue.join(), 'a,b,x,c'); eq(r.queue[r.order[r.index]], 'b');
+  });
+  t('QUEUE_REMOVE drops an entry and reindexes', () => {
+    let r = playerReducer(s, { type: 'QUEUE_NEXT', id: 'x' });
+    r = playerReducer(r, { type: 'QUEUE_REMOVE', qpos: 2 });
+    eq(r.queue.join(), 'a,b,c'); eq(r.queue[r.order[r.index]], 'b');
+  });
+  t('parseVideoId: watch URL', () => eq(parseVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ').value, 'dQw4w9WgXcQ'));
+  t('parseVideoId: youtu.be with params', () => eq(parseVideoId('https://youtu.be/dQw4w9WgXcQ?t=1').value, 'dQw4w9WgXcQ'));
+  t('parseVideoId: shorts', () => eq(parseVideoId('https://www.youtube.com/shorts/abcdefghijk').value, 'abcdefghijk'));
+  t('parseVideoId: raw id + rejection', () => { eq(parseVideoId('dQw4w9WgXcQ').ok, true); eq(parseVideoId('hello').ok, false); });
+  const A = { deviceId: 'a', trackId: 't', positionMs: 0, isPlaying: true, clock: 5, ts: 0 };
+  const B = { deviceId: 'b', trackId: 't', positionMs: 9, isPlaying: false, clock: 6, ts: 0 };
+  t('sync: first packet wins', () => eq(syncReducer(null, A), A));
+  t('sync: higher clock wins', () => eq(syncReducer(A, B), B));
+  t('sync: stale packet ignored', () => eq(syncReducer(B, { ...A }), B));
+  t('sync: tie broken by deviceId', () => eq(syncReducer({ ...A, clock: 6 }, { ...B, clock: 6 }).deviceId, 'b'));
+  return R;
+}
+function AboutModal() {
+  const u = useStore(ui);
+  const [tests, setTests] = useState(null);
+  const [confirmErase, setConfirmErase] = useState(false);
+  const close = () => ui.update(x => ({ ...x, modal: null }));
+  const exportData = () => {
+    persistNow();
+    const blob = new Blob([localStorage.getItem(KEY) || '{}'], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'velos-export.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  return html`<div class="modal-back" onClick=${e => e.target === e.currentTarget && close()}>
+    <div class="modal" role="dialog" aria-label="About velos">
+      <button class="icon-btn close-x" aria-label="Close" onClick=${close}><${Icon} name="close"/></button>
+      <h3>About velos</h3>
+      <p>A local-first music player. One session, visible playback, zero servers.</p>
+      <h4>Playback and platform rules</h4>
+      <ul>
+        <li>YouTube content plays in a visible IFrame at all times — background or audio-only playback of YouTube content is forbidden by YouTube's terms, so velos never hides it.</li>
+        <li>Downloads of YouTube content are not offered, ever.</li>
+        <li>Your imported files are the only offline tier; they play with no network and answer lock-screen controls via the MediaSession API.</li>
+      </ul>
+      <h4>This build vs the full spec</h4>
+      <ul>
+        <li>Real: playback engines behind one interface, the pure player state machine, LWW sync reducer with monotonic clock (demo device included), optimistic likes with an offline outbox, validated ingestion over YouTube's keyless oEmbed endpoint, deep-link playlist sharing.</li>
+        <li>Not here: auth and profiles (needs Supabase), search and trending (needs the Data API behind a server-side proxy), service worker and install (cannot register from a single static file), native shells (needs the Capacitor toolchain).</li>
+      </ul>
+      <h4>Keyboard shortcuts</h4>
+      <div class="kbd-row"><span>Play / pause</span><kbd>Space</kbd></div>
+      <div class="kbd-row"><span>Seek ±5s</span><kbd>←</kbd> <kbd>→</kbd></div>
+      <div class="kbd-row"><span>Next / previous track</span><kbd>N</kbd> <kbd>P</kbd></div>
+      <div class="kbd-row"><span>This panel</span><kbd>?</kbd></div>
+      <div class="kbd-row"><span>Close overlays</span><kbd>Esc</kbd></div>
+      <h4>Your data</h4>
+      <p>Library, playlists, likes and sync state live in this browser's local storage. Export or erase for real — erasure deletes the records, not a flag.</p>
+      <div class="data-actions">
+        <button class="btn" onClick=${exportData}>Export JSON</button>
+        <button class="btn danger" onClick=${() => { if (confirmErase) { localStorage.removeItem(KEY); localStorage.removeItem(CACHE_KEY); location.reload(); } else setConfirmErase(true); }}>${confirmErase ? 'Really erase everything?' : 'Erase all data'}</button>
+      </div>
+      <h4>Diagnostics</h4>
+      <p>Unit checks for the player state machine, the sync reducer and link parsing — the same assertions a CI test suite would run.</p>
+      <div class="data-actions">
+        <button class="btn" onClick=${() => setTests(runTests())}>Run tests</button>
+       ${tests && html`
+  <div style="margin-top:12px">
+    ${tests.map(r => html`
+      <div class="test-line" key=${r.name}>
+        <span class=${r.pass ? 'ok' : 'no'}>
+          ${r.pass ? 'pass' : 'FAIL'}
+        </span>
+        <span>
+          ${r.name}${r.detail ? ' — ' + r.detail : ''}
+        </span>
+      </div>
+    `)}
+  </div>
+`}
+  </div>`;
+}
+
+/* ── app shell ─────────────────────────────────────────────────────── */
+function App() {
+  const u = useStore(ui);
+  const n = useStore(net);
+  useLayoutEffect(() => {
+    const cur = ui.get(), p = P.get(), t = trackById(p.trackId);
+    let target = 'hidden';
+    if (t && t.source === 'youtube')
+      target = p.remote ? 'bar' : cur.npOpen ? (cur.videoMode === 'video' ? 'stage' : 'chip') : 'bar';
+    if (cur.ytTarget !== target) ui.update(x => ({ ...x, ytTarget: target }));
+  });
+  useLayoutEffect(() => { positionYtHost(); });
+  useEffect(() => {
+    const onHash = () => {
+      const r = parseHash();
+      if (r) ui.update(x => ({ ...x, route: r }));
+      checkShareHash();
+    };
+    addEventListener('hashchange', onHash);
+    const onResize = () => {
+      const host = document.getElementById('yt-host');
+      host.classList.add('noanim'); positionYtHost();
+      requestAnimationFrame(() => host.classList.remove('noanim'));
+    };
+    addEventListener('resize', onResize);
+    const onKey = e => {
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target.isContentEditable) return;
+      const cur = ui.get();
+      if (e.key === ' ') { e.preventDefault(); dispatch({ type: 'TOGGLE' }); }
+      else if (e.key === 'ArrowRight' && cur.npOpen) dispatch({ type: 'SEEK', positionMs: P.get().positionMs + 5000 });
+      else if (e.key === 'ArrowLeft' && cur.npOpen) dispatch({ type: 'SEEK', positionMs: P.get().positionMs - 5000 });
+      else if (e.key.toLowerCase() === 'n') dispatch({ type: 'NEXT' });
+      else if (e.key.toLowerCase() === 'p') dispatch({ type: 'PREV' });
+      else if (e.key === '?') ui.update(x => ({ ...x, modal: 'about' }));
+      else if (e.key === 'Escape') {
+        if (cur.menu) ui.update(x => ({ ...x, menu: null }));
+        else if (cur.modal) ui.update(x => ({ ...x, modal: null }));
+        else if (cur.queueOpen) ui.update(x => ({ ...x, queueOpen: false }));
+        else if (cur.npOpen) ui.update(x => ({ ...x, npOpen: false }));
+      }
+    };
+    addEventListener('keydown', onKey);
+    addEventListener('beforeunload', persistNow);
+    return () => { removeEventListener('hashchange', onHash); removeEventListener('resize', onResize); removeEventListener('keydown', onKey); removeEventListener('beforeunload', persistNow); };
+  }, []);
+  const View = { home: Home, library: Library, imports: Imports, sessions: Sessions }[u.route] || Home;
+  return html`<div class=${'shell' + (n.online ? '' : ' offline')}>
+    ${!n.online && html`<div class="net-banner" role="status"><${Icon} name="wifioff" size=${14}/> Offline — your imports keep playing. YouTube streaming needs a connection.</div>`}
+    <${TopBar}/>
+    <div class="body">
+      <${Rail}/>
+      <main class="main">
+        <${Boundary}><${View}/><//>
+      </main>
+    </div>
+    <${PlayerBar}/>
+    <${NowPlaying}/>
+    <${Menus}/>
+    <${Toasts}/>
+    ${u.modal === 'about' && html`<${AboutModal}/>`}
+  </div>`;
+}
+
+/* ── boot ──────────────────────────────────────────────────────────── */
+const persisted = loadPersisted();
+if (persisted) {
+  data.set({ order: persisted.order, playlists: persisted.playlists, likes: persisted.likes, recent: persisted.recent, stats: persisted.stats });
+  syncLamport = Math.max(1, persisted.lamport);
+}
+render(html`<${App}/>`, document.getElementById('app'));
+ui.update(u => ({ ...u, route: parseHash() || 'home' }));
+checkShareHash();
+console.log('%cvelos%c ' + runTests().filter(r => r.pass).length + '/' + runTests().length + ' unit checks passing — open About (?) for details.', 'font-weight:700', '');
+</script>
+</body>
+</html>
